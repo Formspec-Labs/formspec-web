@@ -90,6 +90,23 @@ export class HttpClient {
     return this.requestJson<T>('POST', path, { ...options, body });
   }
 
+  /** Dispatch generated JSON bytes under this client's base URL, credentials and response limits. */
+  async postGeneratedJson(request: Request, options: JsonRequestOptions) {
+    if (request.method !== 'POST') throw new Error('Generated JSON POST required');
+    const url = new URL(request.url);
+    const body = await withAbort(request.text(), options.signal);
+    return this.requestJsonPayload<unknown>('POST', url.pathname + url.search,
+      { ...options, headers: request.headers }, false, [], body);
+  }
+
+  async getGeneratedReceipt(request: Request, receiptUrl: string, options: JsonRequestOptions) {
+    const url = new URL(request.url);
+    const path = url.pathname + url.search;
+    if (request.method !== 'GET' || path !== receiptUrl || url.hash || request.body !== null ||
+      request.headers.has('Idempotency-Key')) throw new Error('Generated receipt request mismatch');
+    return this.requestJsonPayload<unknown>('GET', path, options);
+  }
+
   async postJsonWithBytes<T>(path: string, body: unknown, options: JsonRequestOptions): Promise<HttpJsonResponseWithBytes<T>> {
     return this.requestJsonWithBytes<T>('POST', path, { ...options, body });
   }
@@ -136,7 +153,8 @@ export class HttpClient {
   }
 
   private async requestJsonPayload<T>(method: 'GET' | 'POST' | 'PATCH' | 'PUT', path: string,
-    options: JsonRequestOptions, binary = false, mimeTypes: readonly string[] = []): Promise<ResponsePayload<T>> {
+    options: JsonRequestOptions, binary = false, mimeTypes: readonly string[] = [],
+    serializedBody?: string): Promise<ResponsePayload<T> & { response: Response }> {
     const lifetime = requestLifetime(options);
     const { signal } = lifetime;
     let response: Response | undefined;
@@ -156,7 +174,7 @@ export class HttpClient {
         redirect: 'error',
         headers,
         signal,
-        body: options.body === undefined ? undefined : JSON.stringify(options.body),
+        body: serializedBody ?? JSON.stringify(options.body),
       });
       // A noncooperative transport may settle after cancellation; release its unread body.
       void pendingResponse.then(value => { if (signal?.aborted) cancelBody(value); }, () => {});
@@ -179,7 +197,7 @@ export class HttpClient {
           : (problem?.title ?? response.statusText) || 'HTTP adapter request failed';
         throw new HttpAdapterError(title, response.status, problem, payload);
       }
-      return { value: payload as T, utf8Bytes: result.utf8Bytes };
+      return { value: payload as T, utf8Bytes: result.utf8Bytes, response };
     } finally {
       if (response) cancelBody(response);
       lifetime.dispose();

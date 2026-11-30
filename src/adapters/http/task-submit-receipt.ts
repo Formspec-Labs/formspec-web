@@ -1,9 +1,18 @@
+import type { FetchOptions } from 'openapi-fetch';
+import { createWosClient, type WosPaths } from '../../api/client.ts';
 import { TaskCompletionOutcomeUnknown } from '../../ports/response-completion.ts';
 import { isRecord } from '../../shared/is-record.ts';
 import { assertSynchronousGuard } from '../../shared/synchronous-guard.ts';
 import { HttpAdapterError, type HttpClient } from './http-client.ts';
 
-export type TaskSubmitReceipt = { acceptedCommandRef: string; receiptUrl: string };
+const submitPath = '/api/v1/tasks/{id}/response';
+type Submit = WosPaths[typeof submitPath]['post'];
+const receiptPath = '/api/v1/accepted-commands/{id}';
+interface TaskSubmitClient {
+  POST(path: typeof submitPath, options: FetchOptions<Submit>): Promise<unknown>;
+  GET(path: typeof receiptPath, options: FetchOptions<WosPaths[typeof receiptPath]['get']>): Promise<unknown>;
+}
+export type TaskSubmitReceipt = Submit['responses'][202]['content']['application/json'];
 function pendingReceipt(error: unknown, original?: TaskSubmitReceipt): TaskSubmitReceipt {
   if (!(error instanceof HttpAdapterError) || error.status !== 202) throw error;
   return admittedReceipt(error.responseBody, original);
@@ -37,7 +46,7 @@ async function waitForReceipt(signal: AbortSignal): Promise<void> {
 /** Sends one task submission or resumes reading an already accepted command. */
 export async function submitTaskWithReceipt(
   client: HttpClient,
-  request: { taskId: string; body: unknown; operationId: string },
+  request: { taskId: string; body: Submit['requestBody']['content']['application/json']; operationId: string },
   lifetime: {
     signal: AbortSignal;
     assertCurrent: () => void;
@@ -46,6 +55,7 @@ export async function submitTaskWithReceipt(
     receipt?: TaskSubmitReceipt;
     onAccepted?: (receipt: TaskSubmitReceipt) => void;
   },
+  generated: TaskSubmitClient = createWosClient({ baseUrl: 'https://wos.invalid' }),
 ): Promise<unknown> {
   let dispatched = false;
   const timeout = new AbortController();
@@ -58,20 +68,30 @@ export async function submitTaskWithReceipt(
       signal, assertCurrent: check, maxResponseBytes: 64 * 1024,
       requireJson: true, requireNoStore: true, successStatuses: [200],
     };
+    // HttpClient reads the bounded JSON once. openapi-fetch receives only admitted successes in stream mode.
+    let value: unknown;
+    const receive = async (payload: ReturnType<HttpClient['postGeneratedJson']>) => {
+      const admitted = await payload;
+      value = admitted.value;
+      return admitted.response;
+    };
     check();
     let pending = lifetime.receipt && admittedReceipt(lifetime.receipt);
     if (!pending) {
       try {
-        return await client.postJson<unknown>(`/api/v1/tasks/${encodeURIComponent(request.taskId)}/response`, request.body, {
-          ...options, idempotencyKey: request.operationId,
-          assertBeforeDispatch: () => {
+        await generated.POST(submitPath, {
+          params: { path: { id: request.taskId }, header: { 'Idempotency-Key': request.operationId } },
+          body: request.body, parseAs: 'stream', redirect: 'error',
+          fetch: req => receive(client.postGeneratedJson(req, { ...options, assertBeforeDispatch: () => {
             if (lifetime.assertBeforeDispatch) assertSynchronousGuard(lifetime.assertBeforeDispatch);
             dispatched = true;
-          },
+          } })),
         });
+        check();
+        return value;
       } catch (error) {
         pending = pendingReceipt(error);
-        lifetime.onAccepted?.(pending);
+        lifetime.onAccepted?.({ ...pending });
       }
     }
     dispatched = true;
@@ -79,7 +99,13 @@ export async function submitTaskWithReceipt(
     for (;;) {
       await waitForReceipt(signal); check();
       try {
-        return await client.getJson<unknown>(original.receiptUrl, options);
+        await generated.GET(receiptPath, {
+          params: { path: { id: original.acceptedCommandRef }, query: { operation: 'task-submit' } },
+          parseAs: 'stream', redirect: 'error',
+          fetch: req => receive(client.getGeneratedReceipt(req, original.receiptUrl, options)),
+        });
+        check();
+        return value;
       } catch (error) {
         pendingReceipt(error, original);
       }

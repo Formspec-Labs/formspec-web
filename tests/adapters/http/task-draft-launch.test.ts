@@ -193,3 +193,32 @@ it.each(['source', 'wos'] as const)('refuses missing or malformed %s selection b
     expect(fetchImpl).not.toHaveBeenCalled(); expect(callback).not.toHaveBeenCalled();
   }
 });
+
+it('finishes a signed Source submission through two WOS reads of the same receipt', async () => {
+  const sourceFetch = vi.fn<typeof fetch>(async () => Response.json(view));
+  const config = taskConfig(sourceFetch);
+  const receipt = { acceptedCommandRef: 'original', receiptUrl: '/api/v1/accepted-commands/original?operation=task-submit' };
+  const event = { taskId: config.completion.taskId, processId: config.completion.processId, outcome: 'completed',
+    newStatus: 'submitted', occurredAt: '2026-10-18T12:00:00Z' };
+  const reply = (value: unknown, status: number) => Response.json(value, { status, headers: { 'cache-control': 'private, no-store' } });
+  const wosFetch = vi.fn<typeof fetch>().mockResolvedValueOnce(reply(receipt, 202)).mockResolvedValueOnce(reply(receipt, 202))
+    .mockResolvedValueOnce(reply(event, 200));
+  const input = taskCompletionFixture(sampleFormResponse);
+  const token = vi.fn().mockReturnValueOnce('one').mockReturnValueOnce('two').mockReturnValueOnce('three');
+  const composed = await createTaskComposition({ ...config, wos: { ...config.wos, fetchImpl: wosFetch, accessToken: token } }, lifetime());
+  const prepared = await composed.completion.capture(input, lifetime());
+  expect(await composed.completion.complete(prepared, 'signed-operation', lifetime())).toEqual({ kind: 'task', outcome: event, evidence: event });
+  expect(sourceFetch).toHaveBeenCalledOnce();
+  expect(new Headers(sourceFetch.mock.calls[0][1]?.headers).get('x-stack-scope-key')).toBe(testScopeKey);
+  const calls = wosFetch.mock.calls;
+  expect(calls.map(([url, init]) => [url, init?.method])).toEqual([
+    [`${config.wos.baseUrl}/api/v1/tasks/${encodeURIComponent(event.taskId)}/response`, 'POST'],
+    [config.wos.baseUrl + receipt.receiptUrl, 'GET'], [config.wos.baseUrl + receipt.receiptUrl, 'GET'],
+  ]);
+  const { response } = input.signed;
+  expect(calls[0][1]?.body).toBe(JSON.stringify({ definitionUrl: response.definitionUrl, definitionVersion: response.definitionVersion,
+    response, signedDraft: input.signed.evidence.taskDraft!.signedDraft }));
+  expect(new Headers(calls[0][1]?.headers).get('Idempotency-Key')).toBe('signed-operation');
+  expect(calls.map(([, init]) => new Headers(init?.headers).get('authorization'))).toEqual(['Bearer one', 'Bearer two', 'Bearer three']);
+  for (const [, init] of calls) expect(new Headers(init?.headers).get('x-stack-scope-key')).toBe(otherScopeKey);
+});

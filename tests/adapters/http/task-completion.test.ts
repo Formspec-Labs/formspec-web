@@ -1,3 +1,4 @@
+import * as wosApi from '../../../src/api/client.ts';
 import { RESPONSE_SCHEMA_DOCUMENT } from '../../../src/adapters/schema/canonical-schemas.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HttpClient } from '../../../src/adapters/http/http-client.ts';
@@ -232,32 +233,43 @@ describe('original accepted task receipt', () => {
   });
 
   it('keeps one POST and reads the original receipt with fresh current credentials until committed', async () => {
-    const accessToken = vi.fn().mockResolvedValueOnce('first-token').mockResolvedValueOnce('second-token').mockResolvedValueOnce('third-token');
-    const fetchImpl = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => reply(receipt, 202));
-    fetchImpl.mockResolvedValueOnce(reply(receipt, 202)).mockResolvedValueOnce(reply(receipt, 202)).mockResolvedValueOnce(reply(outcome));
-    const current = vi.fn();
-    const adapter = new HttpTaskCompletion({ baseUrl: 'https://wos.test', scopeKey: testScopeKey, selection,
-      accessToken, fetchImpl, assertCurrentAuth: current, completionTimeoutMs: 5000 });
-    const pending = adapter.complete(submission, 'original-operation', lifetime());
-    const settled = pending.then(value => ({ value }), error => ({ error }));
-    await vi.advanceTimersByTimeAsync(2000);
-    const result = await settled;
-    if ('error' in result) throw result.error;
-    expect(result.value).toEqual(outcome);
-    expect(fetchImpl).toHaveBeenCalledTimes(3); expect(accessToken).toHaveBeenCalledTimes(3);
-    expect(fetchImpl.mock.calls.map(([url]) => url)).toEqual([
-      `https://wos.test/api/v1/tasks/${encodeURIComponent(selection.taskId)}/response`,
-      `https://wos.test${receipt.receiptUrl}`, `https://wos.test${receipt.receiptUrl}`,
-    ]);
-    expect(fetchImpl.mock.calls.map(([, init]) => init!.method)).toEqual(['POST', 'GET', 'GET']);
-    expect(fetchImpl.mock.calls.map(([, init]) => new Headers(init!.headers).get('authorization')))
-      .toEqual(['Bearer first-token', 'Bearer second-token', 'Bearer third-token']);
-    for (const [, init] of fetchImpl.mock.calls) expect(new Headers(init!.headers).get('x-stack-scope-key')).toBe(testScopeKey);
-    expect(new Headers(fetchImpl.mock.calls[0][1]!.headers).get('idempotency-key')).toBe('original-operation');
-    for (const [, init] of fetchImpl.mock.calls.slice(1)) {
-      expect(init!.body).toBeUndefined(); expect(new Headers(init!.headers).has('idempotency-key')).toBe(false);
-    }
-    expect(current).toHaveBeenCalled();
+    vi.useRealTimers();
+    const generated = wosApi.createWosClient({ baseUrl: 'https://wos.test' });
+    const post = vi.spyOn(generated, 'POST');
+    const get = vi.spyOn(generated, 'GET');
+    const factory = vi.spyOn(wosApi, 'createWosClient').mockReturnValue(generated);
+    try {
+      const accessToken = vi.fn().mockResolvedValueOnce('first-token').mockResolvedValueOnce('second-token').mockResolvedValueOnce('third-token');
+      const fetchImpl = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => reply(receipt, 202));
+      fetchImpl.mockResolvedValueOnce(reply(receipt, 202)).mockResolvedValueOnce(reply(receipt, 202)).mockResolvedValueOnce(reply(outcome));
+      const current = vi.fn();
+      const adapter = new HttpTaskCompletion({ baseUrl: 'https://wos.test', scopeKey: testScopeKey, selection,
+        accessToken, fetchImpl, assertCurrentAuth: current, completionTimeoutMs: 5000 });
+      const pending = adapter.complete(submission, 'original-operation', lifetime());
+      const settled = pending.then(value => ({ value }), error => ({ error }));
+      const result = await settled;
+      if ('error' in result) throw result.error;
+      expect(result.value).toEqual(outcome);
+      expect(fetchImpl).toHaveBeenCalledTimes(3); expect(accessToken).toHaveBeenCalledTimes(3);
+      expect(fetchImpl.mock.calls.map(([url]) => url)).toEqual([
+        `https://wos.test/api/v1/tasks/${encodeURIComponent(selection.taskId)}/response`,
+        `https://wos.test${receipt.receiptUrl}`, `https://wos.test${receipt.receiptUrl}`,
+      ]);
+      expect(fetchImpl.mock.calls.map(([, init]) => init!.method)).toEqual(['POST', 'GET', 'GET']);
+      expect(fetchImpl.mock.calls.map(([, init]) => new Headers(init!.headers).get('authorization')))
+        .toEqual(['Bearer first-token', 'Bearer second-token', 'Bearer third-token']);
+      for (const [, init] of fetchImpl.mock.calls) expect(new Headers(init!.headers).get('x-stack-scope-key')).toBe(testScopeKey);
+      expect(new Headers(fetchImpl.mock.calls[0][1]!.headers).get('idempotency-key')).toBe('original-operation');
+      for (const [, init] of fetchImpl.mock.calls.slice(1)) {
+        expect(init!.body).toBeUndefined(); expect(new Headers(init!.headers).has('idempotency-key')).toBe(false);
+      }
+      expect(current).toHaveBeenCalled();
+      expect(fetchImpl.mock.calls[0][1]?.body).toBe(JSON.stringify(submission));
+      expect(post).toHaveBeenCalledExactlyOnceWith('/api/v1/tasks/{id}/response', expect.anything());
+      expect(get.mock.calls).toEqual(Array(2).fill(['/api/v1/accepted-commands/{id}', expect.objectContaining({
+        params: { path: { id: receipt.acceptedCommandRef }, query: { operation: 'task-submit' } }, parseAs: 'stream',
+      })]));
+    } finally { factory.mockRestore(); }
   });
 
   it.each([
@@ -367,4 +379,47 @@ describe('original accepted task receipt', () => {
     const refused = expect(pending).rejects.toThrow('must prohibit storage');
     await vi.advanceTimersByTimeAsync(1000); await refused; expect(fetchImpl).toHaveBeenCalledTimes(2);
   });
+});
+
+it.each([200, 403])('reads the original response stream once for HTTP %i', async status => {
+  const response = reply(status === 200 ? outcome : { title: 'Refused' }, status);
+  const reader = vi.spyOn(response.body!, 'getReader');
+  const text = vi.spyOn(response, 'text');
+  const adapter = new HttpTaskCompletion({ baseUrl: 'https://wos.test', selection, accessToken: 'token',
+    fetchImpl: async () => response, assertCurrentAuth() {} });
+  const pending = adapter.complete(submission, 'one-read', lifetime());
+  if (status === 200) await expect(pending).resolves.toEqual(outcome);
+  else await expect(pending).rejects.toMatchObject({ status: 403 });
+  expect(reader).toHaveBeenCalledTimes(1);
+  expect(text).not.toHaveBeenCalled();
+});
+
+it.each([
+  ['text/plain', '{}', 'must contain JSON'],
+  ['application/json', ' '.repeat(65537), 'exceeds the admitted byte limit'],
+])('rejects inadmissible initial 202 bytes (%s)', async (mime, bytes, reason) => {
+  const fetchImpl = vi.fn(async () => new Response(bytes, { status: 202,
+    headers: { 'content-type': mime, 'cache-control': 'private, no-store' } }));
+  const adapter = new HttpTaskCompletion({ baseUrl: 'https://wos.test', selection, accessToken: 'token', fetchImpl, assertCurrentAuth() {} });
+  await expect(adapter.complete(submission, 'protected', lifetime())).rejects.toThrow(reason);
+  expect(fetchImpl).toHaveBeenCalledOnce();
+});
+
+it('refuses a changed generated receipt query before dispatch or credential resolution', async () => {
+  vi.useFakeTimers();
+  try {
+    const generated = wosApi.createWosClient({ baseUrl: 'https://wos.test' });
+    const get = generated.GET;
+    const receipt = { acceptedCommandRef: 'original', receiptUrl: '/api/v1/accepted-commands/original?operation=task-submit' };
+    const accessToken = vi.fn(() => 'token');
+    const fetchImpl = vi.fn<typeof fetch>();
+    const client = new HttpClient({ baseUrl: 'https://wos.test', accessToken, fetchImpl });
+    const pending = submitTaskWithReceipt(client, { taskId: selection.taskId, body: submission, operationId: 'original' },
+      { ...lifetime(), receipt }, { POST: generated.POST, GET: (path, options) => get(path, {
+        ...options, querySerializer: () => 'operation=task-submit&operation=task-submit',
+      }) });
+    await Promise.all([expect(pending).rejects.toThrow('Generated receipt request mismatch'), vi.advanceTimersByTimeAsync(1000)]);
+    expect(accessToken).not.toHaveBeenCalled();
+    expect(fetchImpl).not.toHaveBeenCalled();
+  } finally { vi.useRealTimers(); }
 });

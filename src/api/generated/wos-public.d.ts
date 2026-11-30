@@ -4502,6 +4502,11 @@ export interface components {
             /** @description Evidence references supporting the override (governance §7.3 item 3). At least one entry MUST be present when the OverrideAuthority policy switch `requireSupportingEvidence` is true; conformant servers always populate it. */
             supportingEvidence: components["schemas"]["EvidenceReference"][];
         };
+        /** @description Points to the receipt for a pending accepted command. */
+        PendingCommandResponse: {
+            acceptedCommandRef: string;
+            receiptUrl: string;
+        };
         /** @description Per-instance result of a correlation-keyed event fan-out (Kernel S9.4). Records the outcome the server reached against one related instance when a single submitted event was fanned out across the correlation group. `status` is closed-no-extension because the fan-out outcome space is normative — the kernel either evaluated, refused, or skipped the related instance, and inventing a fourth outcome would create a rival case-truth semantics the platform thesis rejects. */
         PerInstanceCorrelationResult: {
             /**
@@ -4851,7 +4856,7 @@ export interface components {
          * @description Existing command purposes that can own a protected person receipt.
          * @enum {string}
          */
-        ReceiptOperation: "workflow-manage" | "task-submit" | "task-draft" | "task-dismiss" | "intake-create";
+        ReceiptOperation: "workflow-manage" | "case-event-append" | "task-submit" | "task-draft" | "task-dismiss" | "intake-create";
         /**
          * @description Closed-with-vendor-extension event-class taxonomy (ADR 0082 D-12) for `RecentActivitySummary`. Reserved literals project the WOS event families a dashboard consumer typically wants to count: case-lifecycle (`case-created | case-completed | case-terminated`), task-lifecycle (`task-created | task-submitted | task-dismissed | task-expired`), review-protocol (`review-cleared | review-flagged`; governance S4), holds (`hold-engaged | hold-released`; governance S12), delegation (`delegation-granted | delegation-revoked`; governance S11), correspondence (`correspondence-sent | correspondence-received`). Vendor extensions MUST use an `^x-[a-z][a-z0-9-]*$` prefix — vendor-specific event classes do not break compatibility.
          * @example case-created
@@ -6226,7 +6231,9 @@ export interface operations {
                     "Cache-Control"?: "private, no-store";
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["PendingCommandResponse"];
+                };
             };
             /** @description Original purpose selector invalid. */
             400: {
@@ -6252,7 +6259,17 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Original window expired without a confirmed commit. */
+            /** @description Accepted command reference not found. */
+            404: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Original window expired or the case event settled with a conflict. */
             409: {
                 headers: {
                     "Cache-Control"?: "private, no-store";
@@ -6260,7 +6277,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Protected receipt owner unavailable. */
+            /** @description Protected receipt owner unavailable or the integrity substrate refused the case event. */
             503: {
                 headers: {
                     "Cache-Control"?: "private, no-store";
@@ -7421,6 +7438,7 @@ export interface operations {
             /** @description Case-ledger event append receipt */
             201: {
                 headers: {
+                    "Cache-Control"?: "private, no-store";
                     [name: string]: unknown;
                 };
                 content: {
@@ -7430,6 +7448,7 @@ export interface operations {
             /** @description Original accepted append is pending; follow its receiptUrl */
             202: {
                 headers: {
+                    "Cache-Control"?: "private, no-store";
                     [name: string]: unknown;
                 };
                 content?: never;
@@ -7437,6 +7456,7 @@ export interface operations {
             /** @description Invalid event contract, unregistered literal or missing Idempotency-Key */
             400: {
                 headers: {
+                    "Cache-Control"?: "private, no-store";
                     [name: string]: unknown;
                 };
                 content?: never;
@@ -7444,6 +7464,7 @@ export interface operations {
             /** @description Authentication required */
             401: {
                 headers: {
+                    "Cache-Control"?: "private, no-store";
                     [name: string]: unknown;
                 };
                 content?: never;
@@ -7451,6 +7472,7 @@ export interface operations {
             /** @description Caller lacks append eligibility or the case relationship */
             403: {
                 headers: {
+                    "Cache-Control"?: "private, no-store";
                     [name: string]: unknown;
                 };
                 content?: never;
@@ -7458,6 +7480,7 @@ export interface operations {
             /** @description Case ledger not found */
             404: {
                 headers: {
+                    "Cache-Control"?: "private, no-store";
                     [name: string]: unknown;
                 };
                 content?: never;
@@ -7465,6 +7488,7 @@ export interface operations {
             /** @description The Idempotency-Key names another request, or the original window expired */
             409: {
                 headers: {
+                    "Cache-Control"?: "private, no-store";
                     [name: string]: unknown;
                 };
                 content?: never;
@@ -7472,6 +7496,7 @@ export interface operations {
             /** @description The integrity substrate refused the append, or the durable owner is unavailable */
             503: {
                 headers: {
+                    "Cache-Control"?: "private, no-store";
                     [name: string]: unknown;
                 };
                 content?: never;
@@ -8378,7 +8403,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description The process is not suspended (`WOS-1409`) */
+            /** @description Resume requires a suspended or stalled process (`WOS-1409`) */
             409: {
                 headers: {
                     "Cache-Control"?: "private, no-store";
@@ -10392,6 +10417,16 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TaskOutcomeEvent"];
+                };
+            };
+            /** @description Original submission is pending. Follow its receipt URL. */
+            202: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PendingCommandResponse"];
                 };
             };
             /** @description Idempotency-Key header missing. */
