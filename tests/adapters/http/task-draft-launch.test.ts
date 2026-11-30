@@ -166,7 +166,7 @@ it.each(['guard', 'settings-accessor'] as const)('routes distinct Source reads a
   Object.assign(config.source, { scopeKey: testScopeKey });
   const wosFetch = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => Response.json({
     taskId: config.completion.taskId, processId: config.completion.processId, outcome: 'completed',
-    newStatus: 'submitted', occurredAt: '2026-10-18T12:00:00Z' }));
+    newStatus: 'submitted', occurredAt: '2026-10-18T12:00:00Z' }, { headers: { 'cache-control': 'private, no-store' } }));
   Object.assign(config.wos, { scopeKey: otherScopeKey, fetchImpl: wosFetch });
   const mutate = () => { Object.assign(config.source, { scopeKey: otherScopeKey }); Object.assign(config.wos, { scopeKey: testScopeKey }); };
   if (mutation === 'guard') config.assertCurrentSource = mutate;

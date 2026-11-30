@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import {
-  cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync,
+  cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -22,6 +22,55 @@ const roots = [];
 
 afterEach(() => {
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+});
+
+describe('vendor:refresh', () => {
+  it.each(['formspec', 'work-spec'])('leaves vendor and Theme assets intact when %s is dirty', repo => {
+    const fixture = createFixture();
+    const stack = dirname(fixture.web);
+    const { scripts } = JSON.parse(readFileSync(join(repoRoot, 'package.json'), 'utf8'));
+    writeFileSync(join(fixture.web, 'package.json'), JSON.stringify({ scripts: { 'vendor:refresh': scripts['vendor:refresh'] } }));
+    cpSync(join(repoRoot, 'scripts/check-upstream-theme-assets.mjs'), join(fixture.web, 'scripts/check-upstream-theme-assets.mjs'));
+    for (const pkg of ['formspec-layout', 'formspec-adapters', 'formspec-types']) {
+      const dir = join(fixture.upstream, 'packages', pkg);
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(join(dir, 'package.json'), '{"license":"Apache-2.0"}');
+      writeFileSync(join(dir, 'LICENSE'), 'Apache License\nVersion 2.0\n');
+    }
+    const assets = [
+      ['packages/formspec-layout/src/default-theme.json', 'src/theme/upstream/layout/default-theme.json'],
+      ['packages/formspec-layout/src/token-registry.json', 'src/theme/upstream/layout/token-registry.json'],
+      ['packages/formspec-adapters/src/tailwind/tailwind-formspec-core.css', 'src/theme/upstream/adapters/tailwind-formspec-core.css'],
+    ];
+    for (const [source, local] of assets) {
+      const upstream = join(fixture.upstream, source);
+      const retained = join(fixture.web, local);
+      mkdirSync(dirname(upstream), { recursive: true });
+      mkdirSync(dirname(retained), { recursive: true });
+      writeFileSync(upstream, 'new upstream bytes\n');
+      writeFileSync(retained, 'retained local bytes\n');
+    }
+    const source = join(stack, 'formspec-server');
+    for (const dir of [fixture.upstream, join(stack, 'fel-core'), fixture.integrity, source, join(stack, 'work-spec')]) {
+      mkdirSync(dir, { recursive: true });
+      fixtureGit(dir, 'init');
+      fixtureGit(dir, 'add', '.');
+      fixtureGit(dir, 'commit', '--allow-empty', '-m', 'Pin refresh inputs');
+    }
+    writeFileSync(join(stack, repo, 'uncommitted.txt'), 'dirty input\n');
+    const vendor = join(fixture.web, 'vendor');
+    const before = treeSnapshot(vendor);
+    const result = spawnSync('npm', ['run', 'vendor:refresh'], {
+      cwd: fixture.web,
+      encoding: 'utf8',
+      env: { ...process.env, FORMSPEC_STACK_DIR: stack, FORMSPEC_SOURCE_DIR: fixture.upstream,
+        INTEGRITY_STACK_SOURCE_DIR: fixture.integrity, FORMSPEC_SERVER_SOURCE_DIR: source },
+    });
+    expect(result.status, result.stderr).toBe(1);
+    expect(treeSnapshot(vendor)).toEqual(before);
+    for (const [, local] of assets) expect(readFileSync(join(fixture.web, local), 'utf8')).toBe('retained local bytes\n');
+    expect(result.stderr).toContain(`${repo} has uncommitted changes`);
+  });
 });
 
 describe('surface bundle vendor schema selection', () => {
@@ -176,7 +225,7 @@ describe('surface bundle vendor schema selection', () => {
     expect(actual.scripts).toEqual(originalLocal.scripts);
     expect(actual.devDependencies).toEqual(originalLocal.devDependencies);
     const lock = JSON.parse(readFileSync(lockPath, 'utf8'));
-    expect(lock.packages['vendor/formspec-types']).toEqual({ dependencies: sourceManifest.dependencies });
+    expect(lock.packages['vendor/formspec-types']).toEqual({ name: sourceManifest.name, dependencies: sourceManifest.dependencies });
     expect(lock.packages['vendor/maintained-runtime']).toEqual({ version: '2.1.0' });
     expect(readFileSync(join(dist, 'index.js'), 'utf8')).toBe(retainedDist);
     expect(readFileSync(unselected, 'utf8')).toBe(unselectedBytes);
@@ -207,6 +256,21 @@ describe('surface bundle vendor schema selection', () => {
       expect(readFileSync(lockPath, 'utf8')).toBe(lockBytes);
       expect(readFileSync(manifest, 'utf8')).toBe(manifestBytes);
     }
+  });
+
+  it('rejects a vendored package linked under its previous name before refreshing metadata', () => {
+    const fixture = createFixture();
+    const { lockPath, local, originalLocal, sourceManifest } = addPackageFixture(fixture);
+    const lock = JSON.parse(readFileSync(lockPath, 'utf8'));
+    const selection = 'vendor/formspec-types';
+    lock.packages[`node_modules/${originalLocal.name}`] = lock.packages[`node_modules/${sourceManifest.name}`];
+    delete lock.packages[`node_modules/${sourceManifest.name}`];
+    writeFileSync(lockPath, JSON.stringify(lock));
+
+    const result = run(fixture, '--metadata-only', '--write', selection);
+    expect(result.status, result.stderr).toBe(1);
+    expect(result.stderr).toContain(`${selection} must resolve locally as ${sourceManifest.name}`);
+    expect(JSON.parse(readFileSync(join(local, 'package.json'), 'utf8'))).toEqual(originalLocal);
   });
 
   it.each([
@@ -369,22 +433,7 @@ describe('surface bundle vendor schema selection', () => {
 
   it('preserves package-only refresh without touching schemas or checksums', () => {
     const fixture = createFixture();
-    const source = join(fixture.upstream, 'packages/formspec-types');
-    const local = join(fixture.web, 'vendor/formspec-types');
-    mkdirSync(join(source, 'src'), { recursive: true });
-    mkdirSync(local, { recursive: true });
-    mkdirSync(join(fixture.upstream, 'node_modules/.bin'), { recursive: true });
-    symlinkSync(join(repoRoot, 'node_modules/.bin/tsc'), join(fixture.upstream, 'node_modules/.bin/tsc'));
-    writeFileSync(join(source, 'src/index.ts'), 'export const fixture = 1;\n');
-    writeFileSync(join(source, 'tsconfig.json'), JSON.stringify({
-      compilerOptions: { declaration: true, module: 'ESNext', target: 'ES2020', skipLibCheck: true },
-      include: ['src/**/*.ts'],
-    }));
-    for (const directory of [source, local]) {
-      writeFileSync(join(directory, 'package.json'), '{"license":"Apache-2.0"}\n');
-      writeFileSync(join(directory, 'LICENSE'), 'Apache License\nVersion 2.0\n');
-    }
-    addPackageLock(fixture);
+    const { local } = addPackageFixture(fixture);
     const before = snapshot(fixture);
     const result = run(fixture, '--write', 'vendor/formspec-types');
     expect(result.status, result.stderr).toBe(0);
@@ -437,17 +486,19 @@ function addSourceFixture(fixture) {
     cpSync(join(repoRoot, dir, file), join(fixture.web, dir, file));
   }
   cpSync(join(repoRoot, dir, 'SHA256SUMS'), join(fixture.web, dir, 'SHA256SUMS'));
-  const git = (...args) => {
-    const result = spawnSync('git', ['-c', 'user.name=Schema Fixture', '-c', 'user.email=fixture@example.invalid',
-      '-c', 'core.hooksPath=/dev/null', '-c', 'commit.gpgsign=false', ...args], { cwd: upstream, encoding: 'utf8' });
-    if (result.status !== 0) throw new Error(result.stderr);
-    return result.stdout.trim();
-  };
+  const git = (...args) => fixtureGit(upstream, ...args);
   git('init');
   git('add', 'schemas');
   git('commit', '-m', 'Pin producer schemas');
   writeFileSync(join(fixture.web, 'vendor/upstream-refs.json'), JSON.stringify({ formspec: 'unchanged', 'formspec-server': git('rev-parse', 'HEAD') }));
   return { dir, upstream, files, git };
+}
+
+function fixtureGit(cwd, ...args) {
+  const result = spawnSync('git', ['-c', 'user.name=Schema Fixture', '-c', 'user.email=fixture@example.invalid',
+    '-c', 'core.hooksPath=/dev/null', '-c', 'commit.gpgsign=false', ...args], { cwd, encoding: 'utf8' });
+  if (result.status !== 0) throw new Error(result.stderr);
+  return result.stdout.trim();
 }
 
 function missingSourceSchema(fixture) {
@@ -476,6 +527,13 @@ function hash(content) {
   return createHash('sha256').update(content).digest('hex');
 }
 
+function treeSnapshot(root) {
+  return Object.fromEntries(readdirSync(root, { recursive: true }).map(file => {
+    const path = join(root, file);
+    return [file, statSync(path).isDirectory() ? null : hash(readFileSync(path))];
+  }));
+}
+
 function snapshot(fixture) {
   return Object.fromEntries(readdirSync(fixture.local).map((file) => [
     file, readFileSync(join(fixture.local, file), 'utf8'),
@@ -497,15 +555,6 @@ function run(fixture, ...args) {
 
 const publicRuntimeFields = ['name', 'version', 'description', 'main', 'types', 'exports',
   'files', 'sideEffects', 'dependencies', 'peerDependencies'];
-
-function addPackageLock(fixture, packages = {}) {
-  const modules = join(fixture.web, 'node_modules');
-  mkdirSync(modules);
-  symlinkSync(join(repoRoot, 'node_modules/semver'), join(modules, 'semver'));
-  const lockPath = join(fixture.web, 'package-lock.json');
-  writeFileSync(lockPath, JSON.stringify({ packages: { 'vendor/formspec-types': {}, ...packages } }));
-  return lockPath;
-}
 
 function addPackageFixture(fixture) {
   const source = join(fixture.upstream, 'packages/formspec-types');
@@ -532,10 +581,17 @@ function addPackageFixture(fixture) {
   mkdirSync(dirname(unselected), { recursive: true });
   const unselectedBytes = '{ "version": "retained-unselected" }\n';
   writeFileSync(unselected, unselectedBytes);
-  const lockPath = addPackageLock(fixture, {
-    'vendor/formspec-types': { peerDependencies: originalLocal.peerDependencies },
+  const modules = join(fixture.web, 'node_modules');
+  mkdirSync(modules);
+  symlinkSync(join(repoRoot, 'node_modules/semver'), join(modules, 'semver'));
+  const lockPath = join(fixture.web, 'package-lock.json');
+  const packages = {
+    '': { dependencies: { [sourceManifest.name]: 'file:vendor/formspec-types' } },
+    [`node_modules/${sourceManifest.name}`]: { link: true, resolved: 'vendor/formspec-types' },
+    'vendor/formspec-types': { name: sourceManifest.name, peerDependencies: originalLocal.peerDependencies },
     'node_modules/maintained-runtime': { link: true, resolved: 'vendor/maintained-runtime' },
     'vendor/maintained-runtime': { version: '2.1.0' },
-  });
+  };
+  writeFileSync(lockPath, JSON.stringify({ packages }));
   return { source, sourceManifest, local, originalLocal, unselected, unselectedBytes, lockPath };
 }

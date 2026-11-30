@@ -1,6 +1,6 @@
 /** @filedesc Atomic declared-document signing over unchanged Integrity whole-Response v1 bytes. */
 import type { AuthoredSignature, DocumentAttestationCommitment, FormDefinition, FormResponse, ResolvedDocument } from '@formspec-org/types';
-import { type KeyRef, type SignatureMethodRegistry, type VerificationReceipt, type Verifier } from '@formspec/signature-port';
+import { type KeyRef, type SignatureMethodRegistry, type VerificationReceipt, type Verifier } from '@formspec-org/signature-port';
 /** A retained principal snapshot and the key the host actually expects for it. */
 export interface DocumentAttestationWitness {
     response: FormResponse;

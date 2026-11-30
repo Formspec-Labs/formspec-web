@@ -236,6 +236,9 @@ if (metadataOnly && (sourcePinsOnly || only.length === 0
   throw new Error('--metadata-only requires explicit maintained package selectors and cannot use --source-pins-only.');
 }
 
+// A full refresh can only record committed upstream inputs. Check before copying or building.
+const refreshRefs = write && only.length === 0 ? readRefreshRefs() : undefined;
+
 // Check all selected dependency edges before writing any package manifests.
 const packageManifests = selectedPackages.map(pkg => {
   const sourceManifest = readJson(join(pkg.source, 'package.json'));
@@ -298,7 +301,9 @@ if (selectedSourceSchemas.length > 0) {
       else sums[index] = line;
     }
     writeFileSync(sumsPath, `${sums.join('\n')}\n`);
-    writeFileSync(refsPath, `${JSON.stringify({ ...refs, 'formspec-server': head.stdout.trim() }, null, 2)}\n`);
+    if (!refreshRefs) {
+      writeFileSync(refsPath, `${JSON.stringify({ ...refs, 'formspec-server': head.stdout.trim() }, null, 2)}\n`);
+    }
   }
   for (const { file, bytes } of schemas) {
     if (!readFileSync(join(root, sourceSchemaDir, file)).equals(bytes)) {
@@ -370,21 +375,6 @@ for (const workspace of [integrityRoot, formspecRoot].filter(dir => selectedWork
       throw new Error(`Upstream workspace build failed in ${workspace}:\n${result.stdout}${result.stderr}`);
     }
   }
-}
-
-// A full refresh records the exact upstream commits the copies were built from, so CI can
-// check out the same ones. The byte comparison remains the gate.
-if (write && only.length === 0) {
-  const refs = {};
-  for (const [name, dir] of [
-    ['formspec', formspecRoot], ['fel-core', resolve(formspecRoot, '../fel-core')], ['integrity-stack', integrityRoot],
-    ['formspec-server', sourceRoot],
-  ]) {
-    const git = (...gitArgs) => spawnSync('git', gitArgs, { cwd: dir, encoding: 'utf8' });
-    if (git('status', '--porcelain').stdout.trim()) throw new Error(`${name} has uncommitted changes; refusing to record its ref.`);
-    refs[name] = git('rev-parse', 'HEAD').stdout.trim();
-  }
-  writeFileSync(join(root, 'vendor/upstream-refs.json'), `${JSON.stringify(refs, null, 2)}\n`);
 }
 
 const buildRoot = mkdtempSync(join(tmpdir(), 'formspec-web-surface-bundle-vendor-'));
@@ -460,6 +450,9 @@ if (sourceBudgetBytes > maxVendoredDistBytes) {
   );
 }
 writePackageMetadata();
+if (refreshRefs) {
+  writeFileSync(join(root, 'vendor/upstream-refs.json'), `${JSON.stringify(refreshRefs, null, 2)}\n`);
+}
 
 console.log(
   `surface bundle vendor ${write ? 'refresh' : 'check'} passed: ${selectedPackages.length} Apache-2.0 package(s), ${selectedSchemaFiles.length} canonical schema(s), ${selectedSourceSchemas.length} Source API schema(s) (${checkSourceUpstream ? 'upstream bytes and pins' : 'pins only'}), ${sourceBudgetBytes} verification bytes, ${schemaBytes} schema bytes, ${totalBytes} total built bytes`,
@@ -477,6 +470,11 @@ function reconcileLockedDependencies(manifest, label) {
   lock ??= readJson(lockPath);
   const locked = lock.packages[label];
   if (!locked) throw new Error(`${label} is missing from package-lock.json.`);
+  const link = lock.packages[`node_modules/${manifest.name}`];
+  if (locked.name !== manifest.name || !link?.link || link.resolved !== label
+    || lock.packages['']?.dependencies?.[manifest.name] !== `file:${label}`) {
+    throw new Error(`${label} must resolve locally as ${manifest.name} in package-lock.json.`);
+  }
   const { satisfies } = require('semver');
   for (const field of ['dependencies', 'peerDependencies']) {
     const dependencies = manifest[field];
@@ -518,6 +516,28 @@ function assertPublicRuntimeMetadata(source, local, label) {
 
 function readJson(path) {
   return JSON.parse(readFileSync(path, 'utf8'));
+}
+
+function readRefreshRefs() {
+  const refs = {};
+  for (const [name, dir] of [
+    ['formspec', formspecRoot], ['fel-core', resolve(formspecRoot, '../fel-core')], ['integrity-stack', integrityRoot],
+    ['formspec-server', sourceRoot],
+  ]) {
+    assertCleanRefreshSource(name, dir);
+    const head = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: dir, encoding: 'utf8' });
+    if (head.status !== 0) throw new Error(`Cannot record the ${name} commit.`);
+    refs[name] = head.stdout.trim();
+  }
+  // Work Spec supplies vendor/wos-api, whose provenance file records its ref.
+  assertCleanRefreshSource('work-spec', resolve(root, process.env.FORMSPEC_STACK_DIR ?? '..', 'work-spec'));
+  return refs;
+}
+
+function assertCleanRefreshSource(name, dir) {
+  const status = spawnSync('git', ['status', '--porcelain'], { cwd: dir, encoding: 'utf8' });
+  if (status.status !== 0) throw new Error(`Cannot check ${name} for uncommitted changes.`);
+  if (status.stdout.trim()) throw new Error(`${name} has uncommitted changes; refusing to record its ref.`);
 }
 
 function sha256(path) {

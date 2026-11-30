@@ -162,6 +162,9 @@ export class HttpClient {
       void pendingResponse.then(value => { if (signal?.aborted) cancelBody(value); }, () => {});
       response = await withAbort(pendingResponse, signal);
       check();
+      if (options.requireNoStore && !response.headers.get('cache-control')?.split(',').some(value => value.trim().toLowerCase() === 'no-store')) {
+        throw new Error('HTTP response must prohibit storage');
+      }
       const result = await readResponsePayload(response, options, signal, binary, mimeTypes);
       const payload = result.value;
       check();
@@ -175,9 +178,6 @@ export class HttpClient {
           ? 'HTTP response status does not match the admitted request'
           : (problem?.title ?? response.statusText) || 'HTTP adapter request failed';
         throw new HttpAdapterError(title, response.status, problem, payload);
-      }
-      if (options.requireNoStore && !response.headers.get('cache-control')?.split(',').some(value => value.trim().toLowerCase() === 'no-store')) {
-        throw new Error('HTTP response must prohibit storage');
       }
       return { value: payload as T, utf8Bytes: result.utf8Bytes };
     } finally {

@@ -1,6 +1,8 @@
 import { RESPONSE_SCHEMA_DOCUMENT } from '../../../src/adapters/schema/canonical-schemas.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { HttpClient } from '../../../src/adapters/http/http-client.ts';
 import { HttpTaskCompletion } from '../../../src/adapters/http/task-completion.ts';
+import { submitTaskWithReceipt } from '../../../src/adapters/http/task-submit-receipt.ts';
 import { sampleFormResponse } from '../../../src/adapter-conformance/fixtures.ts';
 import { testScopeKey } from '../../fixtures/scope.ts';
 import type { TaskSubmission } from '../../../src/ports/task-completion.ts';
@@ -14,6 +16,8 @@ const submission: TaskSubmission = { signedDraft, definitionUrl: selection.defin
   response: { ...sampleFormResponse, status: 'completed', authoredSignatures: [RESPONSE_SCHEMA_DOCUMENT.properties.authoredSignatures.examples[0][0]] as TaskSubmission['response']['authoredSignatures'] } };
 const outcome = { taskId: selection.taskId, processId, outcome: 'completed', newStatus: 'submitted', occurredAt: '2026-10-09T12:00:00Z' };
 const lifetime = () => ({ signal: new AbortController().signal, assertCurrent: () => {} });
+const protectedHeaders = { 'content-type': 'application/json', 'cache-control': 'private, no-store' };
+const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: protectedHeaders });
 
 describe('inactive typed WOS task completion adapter', () => {
   it('uses the selected finite completion budget instead of an unqualified increase', async () => {
@@ -38,7 +42,7 @@ describe('inactive typed WOS task completion adapter', () => {
   it('retains a normal delayed server outcome within the selected browser wait', async () => {
     vi.useFakeTimers();
     try {
-      const fetchImpl = vi.fn(() => new Promise<Response>(resolve => setTimeout(() => resolve(jsonResponse(outcome)), 25_200)));
+      const fetchImpl = vi.fn(() => new Promise<Response>(resolve => setTimeout(() => resolve(reply(outcome)), 25_200)));
       const adapter = new HttpTaskCompletion({ baseUrl: 'https://wos.test', selection, accessToken: 'wos-token',
         fetchImpl, assertCurrentAuth: () => {}, completionTimeoutMs: 120_000 });
       const pending = adapter.complete(submission, 'operation', lifetime());
@@ -60,7 +64,7 @@ describe('inactive typed WOS task completion adapter', () => {
   });
   it('preserves an actual conflict response and status', async () => {
     const adapter = new HttpTaskCompletion({ baseUrl: 'https://wos.test', selection, accessToken: 'wos-token',
-      fetchImpl: async () => jsonResponse({ title: 'Conflict' }, 409), assertCurrentAuth: () => {}, completionTimeoutMs: 120_000 });
+      fetchImpl: async () => reply({ title: 'Conflict' }, 409), assertCurrentAuth: () => {}, completionTimeoutMs: 120_000 });
     await expect(adapter.complete(submission, 'operation', lifetime())).rejects.toMatchObject({ name: 'HttpAdapterError', status: 409 });
   });
   it('keeps credential timeout before dispatch distinct from an unknown submission', async () => {
@@ -75,7 +79,7 @@ describe('inactive typed WOS task completion adapter', () => {
     } finally { vi.useRealTimers(); }
   });
   it('keeps signed draft selectors optional for other task submissions', async () => {
-    const fetchImpl = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => jsonResponse(outcome));
+    const fetchImpl = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => reply(outcome));
     const adapter = new HttpTaskCompletion({ baseUrl: 'https://wos.test', selection, accessToken: 'wos-token', fetchImpl,
       assertCurrentAuth: () => {} });
     const actual = { definitionUrl: submission.definitionUrl, definitionVersion: submission.definitionVersion,
@@ -110,7 +114,7 @@ describe('inactive typed WOS task completion adapter', () => {
     expect(accessToken).not.toHaveBeenCalled(); expect(fetchImpl).not.toHaveBeenCalled();
   });
   it('encodes the entire opaque task once and returns only the actual event', async () => {
-    const fetchImpl = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => jsonResponse(outcome));
+    const fetchImpl = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => reply(outcome));
     const adapter = new HttpTaskCompletion({ baseUrl: 'https://wos.test', selection, accessToken: 'wos-token', fetchImpl, assertCurrentAuth: () => {} });
     expect(await adapter.complete(submission, 'same-operation', lifetime())).toEqual(outcome);
     expect(fetchImpl.mock.calls[0][0]).toBe(`https://wos.test/api/v1/tasks/${encodeURIComponent(selection.taskId)}/response`);
@@ -122,7 +126,7 @@ describe('inactive typed WOS task completion adapter', () => {
   it.each([{ ...outcome, taskId: `${processId}/tasks/foreign` }, { ...outcome, outcome: 'submitted' },
     { ...outcome, newStatus: 'pending' }, { ...outcome, response_id: 'fake-intake' }])('refuses an unrelated or malformed result', async result => {
     const adapter = new HttpTaskCompletion({ baseUrl: 'https://wos.test', selection, accessToken: 'wos-token',
-      fetchImpl: async () => jsonResponse(result), assertCurrentAuth: () => {} });
+      fetchImpl: async () => reply(result), assertCurrentAuth: () => {} });
     await expect(adapter.complete(submission, 'same-operation', lifetime())).rejects.toThrow('outcome mismatch');
   });
   it('aborts a task result while its response body is still arriving', async () => {
@@ -130,7 +134,7 @@ describe('inactive typed WOS task completion adapter', () => {
     const started = new Promise<void>(resolve => { bodyStarted = resolve; });
     const body = new ReadableStream<Uint8Array>({ pull() { bodyStarted(); } }, { highWaterMark: 0 });
     const adapter = new HttpTaskCompletion({ baseUrl: 'https://wos.test', selection, accessToken: 'wos-token',
-      fetchImpl: async () => new Response(body, { status: 200, headers: { 'content-type': 'application/json' } }),
+      fetchImpl: async () => new Response(body, { status: 200, headers: protectedHeaders }),
       assertCurrentAuth: () => {} });
     const abort = new AbortController();
     const pending = adapter.complete(submission, 'same-operation', { signal: abort.signal, assertCurrent: () => {} });
@@ -151,7 +155,7 @@ describe('inactive typed WOS task completion adapter', () => {
 
 it.each([['a bound', testScopeKey, { 'x-stack-scope-key': testScopeKey }], ['an unbound', undefined, {}]] as const)(
   'selects the WOS scope by key for %s task completion', async (_mode, scopeKey, expected) => {
-    const fetchImpl = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => jsonResponse(outcome));
+    const fetchImpl = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => reply(outcome));
     const adapter = new HttpTaskCompletion({ baseUrl: 'https://wos.test', selection, accessToken: 'wos-token', fetchImpl,
       scopeKey, assertCurrentAuth: () => {} });
     await adapter.complete(submission, 'native-scope-operation', lifetime());
@@ -166,7 +170,7 @@ describe('fixed task Submit diagnostics', () => {
     const privateFailure = new DOMException('private URL credential signature response', 'TimeoutError');
     const fetchImpl = vi.fn(async () => {
       if (kind === 'timeout') throw privateFailure;
-      return jsonResponse(kind === 'status' ? { title: 'private URL credential signature response' }
+      return reply(kind === 'status' ? { title: 'private URL credential signature response' }
         : kind === 'outcome' ? { ...outcome, taskId: 'private-foreign-task' } : outcome, kind === 'status' ? 403 : 200);
     });
     try {
@@ -184,7 +188,7 @@ describe('fixed task Submit diagnostics', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => { throw new Error('observer'); });
     const original = new Error('private failure');
     try {
-      const fetchImpl = vi.fn(async () => jsonResponse(outcome));
+      const fetchImpl = vi.fn(async () => reply(outcome));
       const adapter = new HttpTaskCompletion({ baseUrl: 'https://wos.test', selection, accessToken: 'private-token', fetchImpl, assertCurrentAuth: () => {} });
       expect(await adapter.complete(submission, 'operation', lifetime())).toEqual(outcome);
       expect(warn).not.toHaveBeenCalled();
@@ -198,11 +202,34 @@ describe('fixed task Submit diagnostics', () => {
 describe('original accepted task receipt', () => {
   const receipt = { acceptedCommandRef: 'command_original-1',
     receiptUrl: '/api/v1/accepted-commands/command_original-1?operation=task-submit' };
-  const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
-    status, headers: { 'content-type': 'application/json', 'cache-control': 'private, no-store' },
-  });
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
+
+  it.each([
+    [200, outcome], [202, receipt], [403, { title: 'Forbidden' }], [500, { title: 'Failed' }],
+  ])('refuses cacheable HTTP %i on the initial POST before reading the body', async (status, payload) => {
+    const read = vi.fn((controller: ReadableStreamDefaultController<Uint8Array>) => {
+      controller.enqueue(new TextEncoder().encode(JSON.stringify(payload)));
+      controller.close();
+    });
+    const body = new ReadableStream({ pull: read }, { highWaterMark: 0 });
+    const response = new Response(body, {
+      status, headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=60' },
+    });
+    const fetchImpl = vi.fn<typeof fetch>(async () => reply(outcome)).mockResolvedValueOnce(response);
+    const client = new HttpClient({ baseUrl: 'https://wos.test', accessToken: 'token', fetchImpl });
+    const onAccepted = vi.fn();
+    const pending = submitTaskWithReceipt(client, { taskId: selection.taskId, body: submission, operationId: 'operation' },
+      { ...lifetime(), onAccepted });
+    await Promise.all([
+      expect(pending).rejects.toThrow('HTTP response must prohibit storage'),
+      vi.advanceTimersByTimeAsync(10_000),
+    ]);
+    expect(read).not.toHaveBeenCalled();
+    expect(onAccepted).not.toHaveBeenCalled();
+    expect(fetchImpl).toHaveBeenCalledOnce();
+    expect(fetchImpl.mock.calls[0][1]?.method).toBe('POST');
+  });
 
   it('keeps one POST and reads the original receipt with fresh current credentials until committed', async () => {
     const accessToken = vi.fn().mockResolvedValueOnce('first-token').mockResolvedValueOnce('second-token').mockResolvedValueOnce('third-token');

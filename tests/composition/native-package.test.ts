@@ -1265,7 +1265,8 @@ describe('explicit correction host through the maintained native loader', () => 
       Object.assign(f.options.nativeTask.wos, { fetchImpl: async (_input: RequestInfo | URL, init?: RequestInit) => {
         wosRequests.push(init!);
         return Response.json({ taskId: f.options.nativeTask.completion.taskId, processId: f.options.nativeTask.completion.processId,
-          outcome: 'completed', newStatus: 'submitted', occurredAt: '2026-10-18T12:00:00Z' });
+          outcome: 'completed', newStatus: 'submitted', occurredAt: '2026-10-18T12:00:00Z' },
+        { headers: { 'cache-control': 'private, no-store' } });
       } });
       const mutate = () => { f.config.scopeKey = otherScopeKey; f.options.nativeTask.wos.scopeKey = testScopeKey; };
       if (mode === 'during-wos-settings-accessor') Object.defineProperty(f.options.nativeTask.wos, 'accessToken', {

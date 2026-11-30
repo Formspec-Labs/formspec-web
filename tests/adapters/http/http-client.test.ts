@@ -54,6 +54,23 @@ describe('HttpClient', () => {
     });
   });
 
+  it.each([202, 403])('rejects a protected receipt without no-store before reading HTTP %i', async status => {
+    const receipt = { acceptedCommandRef: 'receipt-1', receiptUrl: '/api/v1/accepted-commands/receipt-1?operation=task-submit' };
+    const cancel = vi.fn();
+    const body = new ReadableStream({
+      start(controller) { controller.enqueue(new TextEncoder().encode(JSON.stringify(receipt))); },
+      pull(controller) { controller.close(); },
+      cancel,
+    });
+    const client = new HttpClient({ baseUrl: 'https://source.example', fetchImpl: async () => new Response(body, {
+      status, headers: { 'content-type': 'application/json', 'cache-control': 'private, max-age=60' },
+    }) });
+
+    await expect(client.getJson(receipt.receiptUrl, { requireNoStore: true, successStatuses: [200], maxResponseBytes: 1024 }))
+      .rejects.toMatchObject({ name: 'Error', message: 'HTTP response must prohibit storage' });
+    expect(cancel).toHaveBeenCalledOnce();
+  });
+
   it('aborts a hung credential lookup without dispatching a request', async () => {
     const controller = new AbortController();
     const fetch = vi.fn();

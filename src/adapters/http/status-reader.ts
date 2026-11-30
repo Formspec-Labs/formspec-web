@@ -3,6 +3,7 @@ import { assertSynchronousGuard } from '../../shared/synchronous-guard.ts';
 import { captureStatusCaseLedgerId } from '../../shared/status-case-id.ts';
 import type { BrowserAuthSession } from '../../ports/browser-auth-session.ts';
 import { StatusReadError, type StatusReader, type StatusRequest, type ApplicantCaseDetail } from '../../ports/status-reader.ts';
+import { createWosClient } from '../../api/client.ts';
 import { validateApplicantCaseDetail } from '../schema/applicant-case-detail.ts';
 import { defaultFetch, HttpAdapterError, HttpClient, type HttpClientConfig } from './http-client.ts';
 
@@ -47,16 +48,37 @@ export class HttpStatusReader implements StatusReader {
     try {
       assertCurrent();
       const transport = config.fetchImpl ?? defaultFetch();
-      const client = new HttpClient({ ...config,
-        fetchImpl: (input, init) => transport(input, { ...init, credentials: 'omit', cache: 'no-store' }),
-        accessToken: async () => {
-          assertCurrent(); const token = await session.accessToken(); assertCurrent();
-          if (!token) throw new StatusReadError('sign-in-required');
-          return token;
-        } });
-      const value = await client.getJson<unknown>('/api/v1/applicant/cases/' + encodeURIComponent(config.caseLedgerId), {
-        signal: controller.signal, assertCurrent, timeoutMs: 10_000, maxResponseBytes: 2 * 1024 * 1024,
-        requireJson: true, successStatuses: [200] });
+      // Match HttpClient's base URL normalization, including multiple trailing slashes.
+      const client = createWosClient({ baseUrl: config.baseUrl.replace(/\/+$/, '') });
+      let value: unknown;
+      await client.GET('/api/v1/applicant/cases/{id}', {
+        params: { path: { id: config.caseLedgerId } },
+        parseAs: 'stream',
+        async fetch(request) {
+          let originalResponse: Response | undefined;
+          const http = new HttpClient({ ...config,
+            fetchImpl: async (_url, init) => {
+              originalResponse = await transport(request, {
+                headers: init?.headers, signal: init?.signal, redirect: init?.redirect,
+                credentials: 'omit', cache: 'no-store',
+              });
+              return originalResponse;
+            },
+            accessToken: async () => {
+              assertCurrent(); const token = await session.accessToken(); assertCurrent();
+              if (!token) throw new StatusReadError('sign-in-required');
+              return token;
+            },
+          });
+          value = await http.getJson<unknown>(request.url, {
+            headers: request.headers, signal: controller.signal, assertCurrent,
+            timeoutMs: 10_000, maxResponseBytes: 2 * 1024 * 1024, requireJson: true, successStatuses: [200],
+          });
+          // HttpClient has rejected non-200 responses or consumed the JSON once. Stream mode leaves the body alone.
+          if (!originalResponse) throw new Error('Application status response unavailable');
+          return originalResponse;
+        },
+      });
       assertCurrent();
       const rawId = config.caseLedgerId.startsWith('urn:wos:') ? config.caseLedgerId.slice(8) : config.caseLedgerId;
       if (!validateApplicantCaseDetail(value) || value.summary.id !== 'urn:wos:' + rawId

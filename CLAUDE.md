@@ -61,7 +61,7 @@ The repo's long-term load-bearing demo is the **OSS reference verifier**: a non-
 The bet is **staged**, per [web ADR-0005](thoughts/adr/0005-mvp-scope-defer-cryptographic-substrate.md):
 
 - **MVP** delivers the respondent renderer end-to-end: fill, validate, submit, basic identity. No cryptographic substrate.
-- **Post-MVP** delivers the verifier, signer ceremony, selective-proof viewer, and the rest of the cryptographic surface — when the upstream substrate is ready to consume. Browser-side TS verification (`@formspec/signature-adapter-webcrypto`) is the MVP-relevant primitive already shipped; the WASM Phase-3 selective-disclosure work follows later.
+- **Post-MVP** delivers the verifier, signer ceremony, selective-proof viewer, and the rest of the cryptographic surface — when the upstream substrate is ready to consume. Browser-side TS verification (`@formspec-org/signature-adapter-webcrypto`) is the MVP-relevant primitive already shipped; the WASM Phase-3 selective-disclosure work follows later.
 
 The bet is preserved, not killed. Contributors landing during MVP should understand: respondent renderer first, verifier second, both essential, both shaped under hexagonal DI per [web ADR-0009](thoughts/adr/0009-hexagonal-architecture-ports-and-adapters.md) — every backend-shaped concern is a port, every reference adapter is one of many.
 

@@ -1,5 +1,5 @@
 {
-  "name": "@formspec/signature-cose",
+  "name": "@formspec-org/signature-cose",
   "type": "module",
   "license": "Apache-2.0",
   "repository": {

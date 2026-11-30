@@ -212,7 +212,8 @@ describe('generic native package signing session', () => {
     const complete = vi.fn(async () => {
       if (mode === 'delayed outcome unknown') return new Promise<Response>(() => {});
       return Response.json({ taskId: selection.taskId, processId: selection.processId, outcome: 'completed',
-      newStatus: 'submitted', occurredAt: '2026-10-08T12:05:00Z' }); });
+        newStatus: 'submitted', occurredAt: '2026-10-08T12:05:00Z' }, { headers: { 'cache-control': 'private, no-store' } });
+    });
     const cohort = await createTaskComposition({ source: { scopeKey: testScopeKey, baseUrl: 'https://source.test', accessToken: 'respondent', fetchImpl },
       wos: { scopeKey: testScopeKey, baseUrl: 'https://wos.test', accessToken: 'respondent', fetchImpl: complete },
       launch: { version: 1, taskId: selection.taskId, expectedTaskRevision: 'neutral-task-revision', formVersionId: 'publication', formVersionHash: `sha256:${'a'.repeat(64)}` },
@@ -1137,7 +1138,8 @@ describe('explicit reviewed-candidate facts renewal', () => {
     let taskSaved: SavedResponseDraft;
     let taskTemplate: Awaited<ReturnType<typeof hydrationFixture>>;
     let authorityRetired = false;
-    const taskPosts = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => Response.json({ taskId: taskSelection.taskId, processId: taskSelection.processId, outcome: 'completed', newStatus: 'submitted', occurredAt: '2026-10-13T12:00:00Z' }));
+    const taskPosts = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => Response.json({ taskId: taskSelection.taskId, processId: taskSelection.processId, outcome: 'completed', newStatus: 'submitted', occurredAt: '2026-10-13T12:00:00Z' },
+      { headers: { 'cache-control': 'private, no-store' } }));
     const taskSelection = { processId: 'urn:wos:default_process_01hw7rm71vfay8vvw14d2pf2db', taskId: 'urn:wos:default_process_01hw7rm71vfay8vvw14d2pf2db/tasks/neutral-correction', definitionUrl: sampleFormDefinition.url, definitionVersion: sampleFormDefinition.version };
     const taskAssociation = { version: 1 as const, associationHash: `sha256:${'b'.repeat(64)}`, taskBindingHash: `sha256:${'c'.repeat(64)}` };
     const qualify = vi.fn(async (saved: SavedResponseDraft, lifetime: { assertCurrent: () => void }) => {

@@ -41,7 +41,9 @@ it('retains bounded reading and admitted status', async () => {
   await expect(client(async () => response('image/png')).postJsonForBytes('/object', {}, { ...options, successStatuses: [201], successMimeTypes: ['image/png'] })).rejects.toMatchObject({ status: 200 });
 });
 it('retains structured JSON failure for a selected image success type', async () => {
-  await expect(client(async () => new Response('{"title":"denied"}', { status: 403, headers: { 'content-type': 'application/problem+json' } }))
+  await expect(client(async () => new Response('{"title":"denied"}', { status: 403, headers: {
+    'content-type': 'application/problem+json', 'cache-control': 'private, no-store',
+  } }))
     .postJsonForBytes('/object', {}, { ...options, maxResponseBytes: 64, successMimeTypes: ['image/png'] })).rejects.toMatchObject({ status: 403, responseBody: { title: 'denied' } });
 });
 it('retains deadline and currentness before returning selected bytes', async () => {

@@ -75,6 +75,7 @@ export { decodeEvaluationHydrationWire } from './evaluation-hydration-wire.ts';
 export { HttpScreenerHydration, type HttpScreenerHydrationConfig } from './screener-hydration.ts';
 
 export { HttpTaskCompletion } from './task-completion.ts';
+export { submitTaskWithReceipt, type TaskSubmitReceipt } from './task-submit-receipt.ts';
 
 export { HttpTaskDraftLaunch } from './task-draft-launch.ts';
 

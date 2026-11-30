@@ -38,7 +38,8 @@ defineStatusReaderConformance('protected HTTP StatusReader conformance', () => {
         subscribe(listener) { listener(state); return () => {}; },
       },
       fetchImpl: vi.fn(async (input, init) => {
-        expect(String(input)).toBe('https://wos.example.test/api/v1/applicant/cases/' + encodeURIComponent(resourceRef));
+        expect(input).toBeInstanceOf(Request);
+        expect(input).toMatchObject({ method: 'GET', url: 'https://wos.example.test/api/v1/applicant/cases/' + encodeURIComponent(resourceRef) });
         expect(new Headers(init?.headers).get('authorization')).toBe('Bearer conformance-bearer');
         expect(init?.credentials).toBe('omit'); expect(init?.cache).toBe('no-store');
         if (!retained) throw new Error('No registered case');
