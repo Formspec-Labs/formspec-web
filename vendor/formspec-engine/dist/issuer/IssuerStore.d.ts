@@ -1,6 +1,6 @@
 /** @filedesc Issuer fetch, cache, cascade, and parent-chain walk with cycle/depth guards. */
-import type { IssuerSource, ResolvedIssuer } from './types';
-import type { IssuerFetcher } from './IssuerFetcher';
+import type { IssuerSource, ResolvedIssuer } from './types.js';
+import type { IssuerFetcher } from './IssuerFetcher.js';
 export declare const MAX_CHAIN_DEPTH = 8;
 export interface IssuerResolveInput {
     definitionIssuer?: IssuerSource;

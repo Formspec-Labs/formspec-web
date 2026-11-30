@@ -1,6 +1,6 @@
 {
   "sourceRevisions": {
-    "work-spec": "b0656528088118798529743ae1782bd606368acb"
+    "work-spec": "6e847c7ea005ec5ac2806ba9e1bedfc66630a26c"
   },
   "scope": "Exact maintained applicant schema and complete declared API reference closure. Backend owner separately qualifies runtime authority and response behavior.",
   "files": {
@@ -38,7 +38,7 @@
     },
     "wos-workflow.schema.json": {
       "source": "work-spec/schemas/wos-workflow.schema.json",
-      "sha256": "917f9b4790a8d29f6a9f6162d759e1cf3e452a8d22b38b71f02f4ab43a8a70e6"
+      "sha256": "6fc7a50b7f8de8b7ed392ce973e37bf56e606bfcc68a2f68fbc3d363da52c84a"
     }
   }
 }

@@ -476,7 +476,8 @@ function resolveItems(form, path) {
             return [];
         }
     }
-    return form.itemsByPath.get(itemPath) ?? [];
+    const item = unique(form.itemsByPath.get(itemPath));
+    return item ? [item] : [];
 }
 function targetedOwners(form, path) {
     return path === '#' ? [form.root] : resolveItems(form, path).map(({ node }) => node);
