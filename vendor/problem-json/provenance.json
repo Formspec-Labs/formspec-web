@@ -2,7 +2,7 @@
   "sourceRevisions": {
     "stack-common": "0ae0fc990ede3cb7f3a8cb7aa45b307230ce22a5",
     "formspec-server": "82ebd30f1ec343085f4e280f7678e620713c2adc",
-    "workspec-server": "c2b3dfdb1b60798606e37e45d7ead3bde8081d54"
+    "workspec-server": "46c88f22ba17ed9f6a4df59b360183aeab735f29"
   },
   "scope": "Problem JSON bodies each provider's own serializer emits, captured by its tests (stack-common-error catalog::assert_golden); decoded by tests/shared/problem-json.",
   "files": {
