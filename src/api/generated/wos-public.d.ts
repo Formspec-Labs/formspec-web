@@ -996,7 +996,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Cursor-paginated notification feed (ADR 0082 D-7). */
+        /** Returns one page of currently admitted staff assignment notifications. */
         get: operations["notification_list"];
         put?: never;
         post?: never;
@@ -1013,7 +1013,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Unread notification count visible to the caller. */
+        /** Counts currently admitted unread assignments. */
         get: operations["notification_unread_count"];
         put?: never;
         post?: never;
@@ -1032,7 +1032,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Mark one notification read. */
+        /** Marks the selected recipient's assignment read once. */
         post: operations["notification_mark_read"];
         delete?: never;
         options?: never;
@@ -9270,6 +9270,7 @@ export interface operations {
             /** @description Cursor-paginated notification page. */
             200: {
                 headers: {
+                    "Cache-Control"?: "private, no-store";
                     [name: string]: unknown;
                 };
                 content: {
@@ -9290,6 +9291,7 @@ export interface operations {
             /** @description Unread notification count. */
             200: {
                 headers: {
+                    "Cache-Control"?: "private, no-store";
                     [name: string]: unknown;
                 };
                 content: {
@@ -9301,7 +9303,10 @@ export interface operations {
     notification_mark_read: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description Opaque token; keep its exact bytes across retries of the same request. */
+                "Idempotency-Key": string;
+            };
             path: {
                 /** @description Resource identifier. */
                 id: string;
@@ -9317,13 +9322,31 @@ export interface operations {
             /** @description Notification marked read. */
             204: {
                 headers: {
+                    "Cache-Control"?: "private, no-store";
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            /** @description No such notification; the reference server keeps none. */
+            /** @description Idempotency-Key is required. */
+            400: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No currently visible notification. */
             404: {
                 headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Read key belongs to another notification. */
+            409: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
                     [name: string]: unknown;
                 };
                 content?: never;
