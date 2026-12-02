@@ -51,12 +51,13 @@ interface ForwardIntakeReply {
 
 const SPEC_DIR = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(SPEC_DIR, '../../..');
+const CARGO_TARGET_DIR = process.env.CARGO_TARGET_DIR || path.join(REPO_ROOT, '.cargo-target');
 const HOST_BIN =
   process.env.LIVE_JOURNEY_HOST_BIN ??
-  '/Users/mikewolfd/Work/lane-worktrees/.cargo-targets/lane3-dvne-wos/debug/examples/live_journey_host';
+  path.join(CARGO_TARGET_DIR, 'debug/examples/live_journey_host');
 const SOURCE_BIN =
   process.env.LIVE_JOURNEY_SOURCE_BIN ??
-  '/Users/mikewolfd/Work/lane-worktrees/.cargo-targets/lane3-dvne/debug/examples/live_journey_source';
+  path.join(CARGO_TARGET_DIR, 'debug/examples/live_journey_source');
 
 const CSBG_FIXTURE_DIR = path.join(
   REPO_ROOT,
@@ -81,7 +82,8 @@ async function startLiveHost(): Promise<{ proc: ChildProcessWithoutNullStreams; 
   const env: NodeJS.ProcessEnv = {
     ...process.env,
     LIVE_JOURNEY_PG_ADMIN_URL:
-      process.env.LIVE_JOURNEY_PG_ADMIN_URL ?? 'postgres://mikewolfd@127.0.0.1:5432/postgres',
+      process.env.LIVE_JOURNEY_PG_ADMIN_URL ||
+      `postgres://${process.env.PGUSER?.trim() || process.env.USER?.trim() || 'postgres'}@127.0.0.1:5432/postgres`,
     LIVE_JOURNEY_SOURCE_BIN: SOURCE_BIN,
     LIVE_JOURNEY_CORS_ORIGIN: `http://127.0.0.1:${process.env.FORMSPEC_WEB_E2E_PORT ?? '5173'}`,
     LIVE_JOURNEY_REVIEW_WORKFLOW_FILE: path.join(CSBG_FIXTURE_DIR, 'workflow.json'),
@@ -463,7 +465,7 @@ test.describe('Converged Live Backend + Chromium Multi-Actor Journey', () => {
     browser,
   }) => {
     // -------------------------------------------------------------------------
-    // Step a: State Respondent Screen (ADR 0172 + ADR 0173 + fs-2cbq + Sign/Edit/Re-Sign/Submit)
+    // Step a: Respondent Screen (ADR 0172 + ADR 0173 + fs-2cbq + Sign/Edit/Re-Sign/Submit)
     // -------------------------------------------------------------------------
     const respConfig: ConvergedHostConfig = {
       role: 'respondent',
@@ -800,7 +802,7 @@ test.describe('Converged Live Backend + Chromium Multi-Actor Journey', () => {
     const taskId1 = forward1.taskId!;
 
     // -------------------------------------------------------------------------
-    // Step b: Federal Reviewer Screen (AcceptedResponseReview + Return w/ comment)
+    // Step b: Reviewer Screen (AcceptedResponseReview + Return w/ comment)
     // -------------------------------------------------------------------------
     const reviewerConfig1: ConvergedHostConfig = {
       role: 'reviewer',
@@ -812,7 +814,7 @@ test.describe('Converged Live Backend + Chromium Multi-Actor Journey', () => {
       formId: banner.formId,
       formVersionId: banner.formVersionId,
       actorId: 'reviewer-1',
-      actorName: 'Federal Reviewer 1',
+      actorName: 'Reviewer 1',
       responseId: responseId1,
       responseHash: responseHash1,
       caseId: caseId1,
@@ -855,7 +857,7 @@ test.describe('Converged Live Backend + Chromium Multi-Actor Journey', () => {
     await revCtx1.close();
 
     // -------------------------------------------------------------------------
-    // Step c: State Respondent Revision & Resubmit -> Federal Reviewer Acceptance
+    // Step c: Respondent Revision & Resubmit -> Reviewer Acceptance
     // -------------------------------------------------------------------------
     const { context: revRespCtx, page: revRespPage } = await openConvergedPage(
       browser,

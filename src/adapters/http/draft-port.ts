@@ -32,12 +32,14 @@ import type {
   FormResponse,
   GroupedAcknowledgement,
   InstanceExplanation,
+  ResolvedInstanceRecord,
   ResponseSelectionDelivery,
   ResponseSelectionOutcome,
   ResponseSelectionRequest,
   ResponseSelector,
   Sha256Digest,
 } from '@formspec-org/types';
+import type { components } from '../../api/generated/source-public.js';
 import { IDEMPOTENCY_KEY_HEADER } from '../../shared/idempotency-key.ts';
 import { generateIdempotencyKey } from '../../shared/idempotency-key.ts';
 import { isRecord } from '../../shared/is-record.ts';
@@ -246,7 +248,12 @@ function parseSavedExplanations(raw: unknown): readonly Explanation[] | undefine
   if (!Array.isArray(raw)) return undefined;
   const out: Explanation[] = [];
   for (const item of raw) {
-    if (!isRecord(item) || !isSha256Digest(item.basis) || typeof item.recorded !== 'string') {
+    if (
+      !isRecord(item) ||
+      !isSha256Digest(item.basis) ||
+      typeof item.recorded !== 'string' ||
+      item.recorded.length === 0
+    ) {
       return undefined;
     }
     const author = parseSavedAuthor(item.author);
@@ -292,42 +299,60 @@ function parseSavedExplanations(raw: unknown): readonly Explanation[] | undefine
 
 function parseSubject(value: unknown): NonNullable<DraftKey['subject']> | undefined {
   if (!isRecord(value)) return undefined;
-  if (typeof value.id !== 'string' || typeof value.type !== 'string' || !isRecord(value.keys)) {
+  const { id, type, keys } = value;
+  if (!isNonEmptyString(id) || !isNonEmptyString(type) || !isRecord(keys)) {
     return undefined;
   }
-  const keys: Record<string, string | number> = {};
-  for (const [k, v] of Object.entries(value.keys)) {
-    if (typeof v === 'string' || typeof v === 'number') {
-      keys[k] = v;
-    } else {
+  // Exact JSON parsing can represent a numeric literal as a raw JSON object.
+  if ('isRawJSON' in JSON && typeof JSON.isRawJSON === 'function' && JSON.isRawJSON(keys)) {
+    return undefined;
+  }
+  const entries: [string, string | number][] = [];
+  for (const [key, entry] of Object.entries(keys)) {
+    if (typeof entry !== 'string' && !(typeof entry === 'number' && Number.isFinite(entry))) {
       return undefined;
     }
+    entries.push([key, entry]);
   }
-  return { id: value.id, type: value.type, keys };
+  return { id, type, keys: Object.fromEntries(entries) };
 }
 
-function parseSelectionDelivery(value: unknown): ResponseSelectionDelivery | undefined {
-  if (!isRecord(value)) return undefined;
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === 'string' && value.length > 0;
+}
+
+function parseInstanceRecord(
+  item: unknown,
+  allowNullHash = false,
+): ResolvedInstanceRecord | undefined {
+  if (!isRecord(item)) return undefined;
+  const { responseId, definitionVersion, responseHash } = item;
+  if (!isNonEmptyString(responseId) || !isNonEmptyString(definitionVersion)) return undefined;
+  if (responseHash === undefined || (allowNullHash && responseHash === null)) {
+    return { responseId, definitionVersion };
+  }
+  if (!isSha256Digest(responseHash)) return undefined;
+  return { responseId, definitionVersion, responseHash };
+}
+
+function parseSelectionFields<RecordType extends ResolvedInstanceRecord>(
+  value: Record<string, unknown>,
+  parseRecord: (item: unknown) => RecordType | undefined,
+): (Omit<ResponseSelectionDelivery, 'records'> & { records: RecordType[] }) | undefined {
   if (
     !Array.isArray(value.records) ||
     !isSha256Digest(value.valueDigest) ||
     typeof value.none !== 'boolean' ||
-    typeof value.pinned !== 'boolean'
+    typeof value.pinned !== 'boolean' ||
+    !Object.hasOwn(value, 'value')
   ) {
     return undefined;
   }
-  const records: ResponseSelectionDelivery['records'][number][] = [];
+  const records: RecordType[] = [];
   for (const item of value.records) {
-    if (!isRecord(item) || typeof item.responseId !== 'string' || typeof item.definitionVersion !== 'string') {
-      return undefined;
-    }
-    const responseHash = item.responseHash;
-    if (responseHash !== undefined && !isSha256Digest(responseHash)) return undefined;
-    records.push({
-      responseId: item.responseId,
-      definitionVersion: item.definitionVersion,
-      ...(responseHash !== undefined ? { responseHash } : {}),
-    });
+    const record = parseRecord(item);
+    if (!record) return undefined;
+    records.push(record);
   }
   let mapping: ResponseSelectionDelivery['mapping'] | undefined;
   if (value.mapping !== undefined) {
@@ -346,17 +371,52 @@ function parseSelectionDelivery(value: unknown): ResponseSelectionDelivery | und
   };
 }
 
-function parseSelectionOutcome(value: unknown): ResponseSelectionOutcome {
+function parseSelectionDelivery(value: unknown): ResponseSelectionDelivery | undefined {
+  if (!isRecord(value)) return undefined;
+  return parseSelectionFields(value, (item) => {
+    if (!isRecord(item) || Object.keys(item).some(
+      (key) => key !== 'responseId' && key !== 'definitionVersion' && key !== 'responseHash',
+    )) return undefined;
+    return parseInstanceRecord(item);
+  });
+}
+
+/** Keep only the fields admitted by the persisted response selection schema. */
+export function canonicalPinDelivery(delivery: ResponseSelectionDelivery): ResponseSelectionDelivery {
+  const { value, valueDigest, none, pinned, mapping } = delivery;
+  return {
+    value,
+    valueDigest,
+    none,
+    pinned,
+    ...(mapping !== undefined ? { mapping } : {}),
+    records: delivery.records.map(({ responseId, definitionVersion, responseHash }) => ({
+      responseId,
+      definitionVersion,
+      ...(responseHash !== undefined ? { responseHash } : {}),
+    })),
+  };
+}
+
+function parseSelectedRecord(item: unknown): SelectedInstanceRecordWithSubject | undefined {
+  if (!isRecord(item)) return undefined;
+  const record = parseInstanceRecord(item);
+  if (!record || item.subject === undefined) return record;
+  const subject = parseSubject(item.subject);
+  return subject ? { ...record, subject } : undefined;
+}
+
+function parseSelectionOutcome(value: unknown): HttpResponseSelectionOutcome {
   if (!isRecord(value) || value.status !== 'available') {
     return { status: 'unavailable' };
   }
-  const delivery = parseSelectionDelivery(value);
+  const delivery = parseSelectionFields(value, parseSelectedRecord);
   if (!delivery) return { status: 'unavailable' };
-  let newer: Extract<ResponseSelectionOutcome, { status: 'available' }>['newer'] | undefined;
+  let newer: HttpAvailableResponseSelection['newer'];
   if (value.newer !== undefined) {
     if (
       !isRecord(value.newer) ||
-      typeof value.newer.responseId !== 'string' ||
+      !isNonEmptyString(value.newer.responseId) ||
       !isSha256Digest(value.newer.responseHash)
     ) {
       return { status: 'unavailable' };
@@ -370,6 +430,35 @@ function parseSelectionOutcome(value: unknown): ResponseSelectionOutcome {
     status: 'available',
     ...delivery,
     ...(newer !== undefined ? { newer } : {}),
+  };
+}
+
+function parseSelectionListPage(value: unknown): SealedSelectionListOutcome {
+  if (!isRecord(value) || !Array.isArray(value.items) || typeof value.searchIncomplete !== 'boolean') {
+    return { status: 'unavailable' };
+  }
+  const nextCursor = value.nextCursor ?? undefined;
+  if (nextCursor !== undefined && !isNonEmptyString(nextCursor)) return { status: 'unavailable' };
+
+  const items: SealedSelectionListItem[] = [];
+  for (const item of value.items) {
+    if (!isRecord(item)) return { status: 'unavailable' };
+    const record = parseInstanceRecord(item, true);
+    const { authored, kind, data } = item;
+    const subject = parseSubject(item.subject);
+    if (
+      !record || !isNonEmptyString(authored) || (kind !== 'filing' && kind !== 'open-draft') ||
+      !subject || !Object.hasOwn(item, 'data')
+    ) {
+      return { status: 'unavailable' };
+    }
+    items.push({ ...record, authored, kind, subject, data });
+  }
+  return {
+    status: 'available',
+    items,
+    ...(nextCursor !== undefined ? { nextCursor } : {}),
+    searchIncomplete: value.searchIncomplete,
   };
 }
 
@@ -948,6 +1037,7 @@ export class HttpDraftPort implements DraftPort {
     ) {
       throw new HttpAdapterError('Expected draft version must be a positive safe integer', 400);
     }
+    assertJsonObjectText(input.responseJson);
     const dataSlice = input.draftStateJson ?? extractJsonObjectMember(input.responseJson, 'data');
     if (!dataSlice || !dataSlice.trimStart().startsWith('{')) {
       throw new HttpAdapterError('Draft response JSON is missing data object', 400);
@@ -1407,7 +1497,14 @@ export class HttpDraftPort implements DraftPort {
         if (!view || view.draftId !== draftId || view.draftVersion <= expectedDraftVersion) {
           return { status: 'unavailable' };
         }
-        const returnedExplanations = parseSavedExplanations(view.canonicalResponse?.explanations);
+        const rawExplanations = view.canonicalResponse?.explanations;
+        let returnedExplanations: readonly Explanation[] | undefined;
+        if (rawExplanations !== undefined) {
+          returnedExplanations = parseSavedExplanations(rawExplanations);
+          if (returnedExplanations === undefined) {
+            return { status: 'unavailable' };
+          }
+        }
         return {
           status: 'saved',
           revision: formatRevision(view.draftId, view.draftVersion),
@@ -1663,12 +1760,50 @@ function parseDraftFenceRevision(revision: number | string): number {
   return numeric;
 }
 
+export interface SelectedInstanceRecordWithSubject extends ResolvedInstanceRecord {
+  readonly subject?: NonNullable<DraftKey['subject']>;
+}
+
+export type HttpAvailableResponseSelection =
+  Omit<Extract<ResponseSelectionOutcome, { status: 'available' }>, 'records'> & {
+    readonly records: SelectedInstanceRecordWithSubject[];
+  };
+
+export type HttpResponseSelectionOutcome =
+  HttpAvailableResponseSelection | Extract<ResponseSelectionOutcome, { status: 'unavailable' }>;
+
+export type SealedSelectionListRequest = components['schemas']['SealedSelectionListRequest'];
+
+export interface SealedSelectionListItem {
+  readonly responseId: string;
+  readonly definitionVersion: string;
+  readonly responseHash?: Sha256Digest;
+  readonly authored: string;
+  readonly kind: 'filing' | 'open-draft';
+  readonly subject: NonNullable<DraftKey['subject']>;
+  readonly data: unknown;
+}
+
+export interface SealedSelectionListPage {
+  readonly items: readonly SealedSelectionListItem[];
+  readonly nextCursor?: string;
+  readonly searchIncomplete: boolean;
+}
+
+export type SealedSelectionListOutcome =
+  ({ readonly status: 'available' } & SealedSelectionListPage) | { readonly status: 'unavailable' };
+
+export interface SealedSelectionListOptions {
+  readonly signal?: AbortSignal;
+  readonly scope?: string;
+}
+
 export interface HttpResponseSelectorConfig {
   readonly baseUrl: string;
   /** Optional mapping from Surface scope label to 64-hex `x-stack-scope-key`. */
   readonly scopeKeys?: Readonly<Record<string, ScopeKey>>;
   readonly scopeKey?: ScopeKey;
-  /** Optional default Surface scope label when `catalog` selection has no request `scope`. */
+  /** Optional default Surface scope label for catalog selection and list requests. */
   readonly defaultScope?: string;
   /** When set, refuses any selection outside `pinnedScope`. */
   readonly pinnedScope?: string;
@@ -1763,11 +1898,63 @@ export class HttpResponseSelector implements ResponseSelector {
     return this.accessToken;
   }
 
+  private async postSelection(
+    path: '/responses/select' | '/responses/select/list',
+    body: object,
+    reqScope: string | undefined,
+    signal?: AbortSignal,
+  ): Promise<unknown> {
+    let response: Response | undefined;
+    try {
+      const resolvedScopeKey = this.scopeKeyFor(reqScope);
+      if (
+        resolvedScopeKey === undefined &&
+        (this.pinnedScope !== undefined || Object.keys(this.scopeKeys).length > 0)
+      ) {
+        return undefined;
+      }
+      signal?.throwIfAborted();
+      const headers = new Headers({
+        accept: 'application/json',
+        'content-type': 'application/json',
+        ...scopeKeyHeaders(resolvedScopeKey),
+      });
+      const token = await this.tokenFor(reqScope);
+      signal?.throwIfAborted();
+      if (token) headers.set('authorization', `Bearer ${token}`);
+
+      response = await this.fetchImpl(`${this.baseUrl}${path}`, {
+        method: 'POST',
+        redirect: 'error',
+        headers,
+        signal,
+        body: JSON.stringify(body),
+      });
+      if (!response.ok) return undefined;
+      const contentType = (response.headers.get('content-type') ?? '').toLowerCase();
+      const isJson = path === '/responses/select/list'
+        ? /^application\/(?:[a-z0-9.+-]+\+)?json(?:\s*;|$)/.test(contentType)
+        : contentType === '' || contentType.includes('json');
+      if (!isJson) return undefined;
+
+      signal?.throwIfAborted();
+      const rawText = await response.text();
+      signal?.throwIfAborted();
+      return parseJsonExact(rawText);
+    } catch {
+      return undefined;
+    } finally {
+      if (response && !response.bodyUsed) {
+        void response.body?.cancel().catch(() => {});
+      }
+    }
+  }
+
   async select(
     requests: readonly ResponseSelectionRequest[],
     signal?: AbortSignal,
-  ): Promise<ReadonlyMap<string, ResponseSelectionOutcome>> {
-    const out = new Map<string, ResponseSelectionOutcome>();
+  ): Promise<ReadonlyMap<string, HttpResponseSelectionOutcome>> {
+    const out = new Map<string, HttpResponseSelectionOutcome>();
 
     await Promise.all(
       requests.map(async (req) => {
@@ -1779,91 +1966,35 @@ export class HttpResponseSelector implements ResponseSelector {
           out.set(req.key, { status: 'unavailable' });
           return;
         }
-        const reqScope =
-          req.kind === 'definition'
-            ? req.scope
-            : this.pinnedScope ?? this.defaultScope;
-        const resolvedScopeKey = this.scopeKeyFor(reqScope);
-        if (
-          resolvedScopeKey === undefined &&
-          (this.pinnedScope !== undefined || Object.keys(this.scopeKeys).length > 0)
-        ) {
-          out.set(req.key, { status: 'unavailable' });
-          return;
-        }
+        const reqScope = req.kind === 'definition' ? req.scope : this.pinnedScope ?? this.defaultScope;
         try {
-          signal?.throwIfAborted();
-          const headers = new Headers();
-          headers.set('accept', 'application/json');
-          headers.set('content-type', 'application/json');
-          for (const [name, value] of Object.entries(scopeKeyHeaders(resolvedScopeKey))) {
-            headers.set(name, value);
-          }
-          const token = await this.tokenFor(reqScope);
-          signal?.throwIfAborted();
-          if (token) {
-            headers.set('authorization', `Bearer ${token}`);
-          }
-          const body =
-            req.kind === 'catalog'
-              ? JSON.stringify({
-                  key: req.key,
-                  kind: 'catalog',
-                  catalogRef: req.catalogRef,
-                  catalogDigest: req.catalogDigest,
-                  sourceRef: req.sourceRef,
-                  ...(req.routeParams !== undefined ? { routeParams: { ...req.routeParams } } : {}),
-                  ...(req.consumerSubject !== undefined
-                    ? { consumerSubject: { ...req.consumerSubject } }
-                    : {}),
-                  ...(req.pin !== undefined ? { pin: req.pin } : {}),
-                })
-              : JSON.stringify({
-                  key: req.key,
-                  kind: 'definition',
-                  scope: req.scope,
-                  selection: req.selection,
-                  ...(req.consumerSubject !== undefined
-                    ? { consumerSubject: { ...req.consumerSubject } }
-                    : {}),
-                  ...(req.projection !== undefined ? { projection: [...req.projection] } : {}),
-                  ...(req.fallback !== undefined ? { fallback: req.fallback } : {}),
-                  ...(req.pin !== undefined ? { pin: req.pin } : {}),
-                });
-          const response = await this.fetchImpl(`${this.baseUrl}/responses/select`, {
-            method: 'POST',
-            redirect: 'error',
-            headers,
-            signal,
-            body,
-          });
-          if (!response.ok) {
-            void response.body?.cancel?.().catch(() => {});
+          const pin = req.pin === undefined ? undefined : canonicalPinDelivery(req.pin);
+          const body = req.kind === 'catalog'
+            ? {
+                key: req.key,
+                kind: 'catalog',
+                catalogRef: req.catalogRef,
+                catalogDigest: req.catalogDigest,
+                sourceRef: req.sourceRef,
+                routeParams: req.routeParams,
+                consumerSubject: req.consumerSubject,
+                pin,
+              }
+            : {
+                key: req.key,
+                kind: 'definition',
+                scope: req.scope,
+                selection: req.selection,
+                consumerSubject: req.consumerSubject,
+                projection: req.projection,
+                fallback: req.fallback,
+                pin,
+              };
+          const parsed = await this.postSelection('/responses/select', body, reqScope, signal);
+          const outcome = parseSelectionOutcome(parsed);
+          if (pin !== undefined && outcome.status === 'available' && !matchesRequestedPin(pin, outcome)) {
             out.set(req.key, { status: 'unavailable' });
             return;
-          }
-          const contentType = (response.headers.get('content-type') ?? '').toLowerCase();
-          if (contentType.length > 0 && !contentType.includes('json')) {
-            void response.body?.cancel?.().catch(() => {});
-            out.set(req.key, { status: 'unavailable' });
-            return;
-          }
-          let rawText = '';
-          try {
-            signal?.throwIfAborted();
-            rawText = await response.text();
-            signal?.throwIfAborted();
-          } catch {
-            void response.body?.cancel?.().catch(() => {});
-            out.set(req.key, { status: 'unavailable' });
-            return;
-          }
-          const outcome = parseSelectionOutcome(parseJsonExact(rawText));
-          if (req.pin !== undefined && outcome.status === 'available') {
-            if (!matchesRequestedPin(req.pin, outcome)) {
-              out.set(req.key, { status: 'unavailable' });
-              return;
-            }
           }
           out.set(req.key, outcome);
         } catch {
@@ -1873,5 +2004,23 @@ export class HttpResponseSelector implements ResponseSelector {
     );
 
     return out;
+  }
+
+  async selectList(
+    request: SealedSelectionListRequest & { readonly scope?: string },
+    signalOrOptions?: AbortSignal | SealedSelectionListOptions,
+    scopeOverride?: string,
+  ): Promise<SealedSelectionListOutcome> {
+    const options = signalOrOptions instanceof AbortSignal ? undefined : signalOrOptions;
+    const signal = signalOrOptions instanceof AbortSignal ? signalOrOptions : options?.signal;
+    const requestedScope = scopeOverride ?? options?.scope ?? request.scope;
+    if (requestedScope !== undefined && this.pinnedScope !== undefined && requestedScope !== this.pinnedScope) {
+      return { status: 'unavailable' };
+    }
+    const reqScope = requestedScope ?? this.pinnedScope ?? this.defaultScope;
+    const { catalogRef, catalogDigest, sourceRef, routeParams, consumerSubject, limit, cursor } = request;
+    const body = { catalogRef, catalogDigest, sourceRef, routeParams, consumerSubject, limit, cursor };
+    const parsed = await this.postSelection('/responses/select/list', body, reqScope, signal);
+    return parseSelectionListPage(parsed);
   }
 }

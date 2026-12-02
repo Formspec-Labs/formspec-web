@@ -30,11 +30,16 @@ import {
   resolveResponseAction,
   resolveResponseActionValidationTuple,
 } from '@formspec-org/engine';
-import { canonicalResponseHandoffBytes, parseJsonExact } from '@formspec-org/integrity-canonical';
+import {
+  canonicalJsonBytes,
+  canonicalResponseHandoffBytes,
+  parseJsonExact,
+} from '@formspec-org/integrity-canonical';
 import type { EffectRequest, FormDefinition, FormResponse, Sha256Digest } from '@formspec-org/types';
 import { HostedSurfaceApp } from '../../../src/app/HostedSurfaceApp.tsx';
 import { createHostedSurfaceRuntime } from '../../../src/composition/hosted-surface.ts';
 import { createSigningDataSourcePayloadValidator } from '../../../src/adapters/schema/index.ts';
+import { extractJsonObjectMember } from '../../../src/adapters/http/draft-port.ts';
 import type { FetchLike } from '../../../src/adapters/http/http-client.ts';
 import { parseScopeKey } from '../../../src/shared/scope-key.ts';
 
@@ -160,6 +165,31 @@ function sha256HexOnly(digest: string): string {
   return digest.startsWith('sha256:') ? digest.slice('sha256:'.length) : digest;
 }
 
+function omitUndefinedFields(value: unknown): unknown {
+  if (value === null || typeof value !== 'object') {
+    return value;
+  }
+  const isRawJson =
+    'isRawJSON' in JSON && typeof JSON.isRawJSON === 'function' ? JSON.isRawJSON : undefined;
+  if (isRawJson?.(value)) {
+    return value;
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => (item === undefined ? null : omitUndefinedFields(item)));
+  }
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+    if (v !== undefined) {
+      out[k] = omitUndefinedFields(v);
+    }
+  }
+  return out;
+}
+
+function encodeCanonicalJson(value: unknown): string {
+  return new TextDecoder().decode(canonicalJsonBytes(omitUndefinedFields(value)));
+}
+
 async function computeSha256Hex(response: unknown): Promise<string> {
   const bytes = canonicalResponseHandoffBytes(response);
   const copy = new Uint8Array(bytes.byteLength);
@@ -266,7 +296,8 @@ function ConvergedHostApp({ config }: { readonly config: ConvergedHostConfig }) 
                 if (!taskRes.ok) {
                   return { status: 'unavailable' };
                 }
-                const task = (await taskRes.json()) as {
+                const taskText = await taskRes.text();
+                const task = parseJsonExact(taskText) as {
                   draftResponse?: Record<string, unknown>;
                   definitionVersion?: string;
                   taskRevision?: string;
@@ -287,11 +318,14 @@ function ConvergedHostApp({ config }: { readonly config: ConvergedHostConfig }) 
                   };
                 }
                 const resolvedDefVer = task.definitionVersion ?? definitionVersion;
+                const draftResponseJson =
+                  extractJsonObjectMember(taskText, 'draftResponse') ??
+                  encodeCanonicalJson(task.draftResponse);
                 return {
                   status: 'loaded',
                   draft: {
                     revision: task.taskRevision ?? '1',
-                    snapshotJson: JSON.stringify({
+                    snapshotJson: encodeCanonicalJson({
                       definitionUrl:
                         typeof task.draftResponse.definitionUrl === 'string'
                           ? task.draftResponse.definitionUrl
@@ -299,7 +333,7 @@ function ConvergedHostApp({ config }: { readonly config: ConvergedHostConfig }) 
                       definitionVersion: resolvedDefVer,
                       data: task.draftResponse.data ?? {},
                     }),
-                    responseJson: JSON.stringify(task.draftResponse),
+                    responseJson: draftResponseJson,
                     pins: {},
                   },
                 };
@@ -390,12 +424,14 @@ function ConvergedHostApp({ config }: { readonly config: ConvergedHostConfig }) 
               if (!exactRes.ok) {
                 return { status: 'unavailable' };
               }
-              const exactJson = (await exactRes.json()) as {
+              const exactText = await exactRes.text();
+              const exactJson = parseJsonExact(exactText) as {
                 canonicalResponse?: unknown;
                 responseHash?: string;
                 definitionVersion?: string;
               };
-              if (!exactJson.canonicalResponse) {
+              const canonicalResponseSlice = extractJsonObjectMember(exactText, 'canonicalResponse');
+              if (!exactJson.canonicalResponse || !canonicalResponseSlice) {
                 return { status: 'unavailable' };
               }
               const loadedObservation: Extract<MatchedFilingObservation, { receiptRef: string }> = {
@@ -409,7 +445,7 @@ function ConvergedHostApp({ config }: { readonly config: ConvergedHostConfig }) 
               return {
                 status: 'loaded',
                 filing: {
-                  responseJson: JSON.stringify(exactJson.canonicalResponse),
+                  responseJson: canonicalResponseSlice,
                   definitionVersion: exactJson.definitionVersion ?? definitionVersion,
                   observation: loadedObservation,
                 },
@@ -535,7 +571,8 @@ function ConvergedHostApp({ config }: { readonly config: ConvergedHostConfig }) 
               failureReason: `Failed to reload draft before signing: ${err}`,
             };
           }
-          const currentView = (await currentRes.json()) as {
+          const currentText = await currentRes.text();
+          const currentView = parseJsonExact(currentText) as {
             draft_version: number;
             draft_state: unknown;
             draft_snapshot?: unknown;
@@ -573,7 +610,7 @@ function ConvergedHostApp({ config }: { readonly config: ConvergedHostConfig }) 
           const patchRes = await hostFetch(`${config.sourceUrl}/drafts/${encodeURIComponent(draftId)}`, {
             method: 'PATCH',
             headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({
+            body: encodeCanonicalJson({
               draft_state: currentView.draft_state,
               ...(currentView.draft_snapshot !== undefined
                 ? { draft_snapshot: currentView.draft_snapshot }
@@ -594,12 +631,15 @@ function ConvergedHostApp({ config }: { readonly config: ConvergedHostConfig }) 
               failureReason: err,
             };
           }
-          const patchedView = (await patchRes.json()) as {
+          const patchedText = await patchRes.text();
+          const patchedView = parseJsonExact(patchedText) as {
             draft_version: number;
             canonical_response: Record<string, unknown>;
           };
           signDraftVersion = patchedView.draft_version;
-          signCanonicalResponseJson = JSON.stringify(patchedView.canonical_response);
+          signCanonicalResponseJson =
+            extractJsonObjectMember(patchedText, 'canonical_response') ??
+            encodeCanonicalJson(patchedView.canonical_response);
         } else {
           signCanonicalResponseJson = draftFence.responseJson;
         }
@@ -627,7 +667,7 @@ function ConvergedHostApp({ config }: { readonly config: ConvergedHostConfig }) 
             failureReason: err,
           };
         }
-        const signedView = (await signRes.json()) as {
+        const signedView = parseJsonExact(await signRes.text()) as {
           draft_id: string;
           draft_version: number;
           canonical_response: FormResponse;
@@ -653,7 +693,7 @@ function ConvergedHostApp({ config }: { readonly config: ConvergedHostConfig }) 
       const submitCandidateJson =
         hasSignatures || baseResponse.status === 'completed'
           ? draftFence.responseJson
-          : JSON.stringify({
+          : encodeCanonicalJson({
               ...baseResponse,
               status: 'completed',
               data: invocation.detail.response.data,
@@ -763,7 +803,7 @@ function ConvergedHostApp({ config }: { readonly config: ConvergedHostConfig }) 
         if (!pinnedRes.ok) {
           throw new Error(`pinned-records/read failed (${pinnedRes.status}): ${await readErrorMessage(pinnedRes)}`);
         }
-        const pinnedJson = (await pinnedRes.json()) as {
+        const pinnedJson = parseJsonExact(await pinnedRes.text()) as {
           canonicalResponse?: FormResponse;
           responseHash?: string;
         };
@@ -781,7 +821,7 @@ function ConvergedHostApp({ config }: { readonly config: ConvergedHostConfig }) 
         if (!exactRes.ok) {
           throw new Error(`responses/exact-read failed (${exactRes.status}): ${await readErrorMessage(exactRes)}`);
         }
-        const exactJson = (await exactRes.json()) as {
+        const exactJson = parseJsonExact(await exactRes.text()) as {
           canonicalResponse?: FormResponse;
           responseHash?: string;
         };

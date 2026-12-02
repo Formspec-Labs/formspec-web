@@ -197,4 +197,101 @@ describe('HttpDraftPort explanations serialization & return stamps', () => {
       }
     }
   });
+
+  it('fails closed as unavailable when server returns empty recorded timestamp or malformed explanations', async () => {
+    const malformedPayloads: readonly unknown[] = [
+      [
+        {
+          shapeId: 'highAllocation',
+          path: 'declaredAmount',
+          basis: 'sha256:1111111111111111111111111111111111111111111111111111111111111111',
+          text: 'Approved multi-year allocation.',
+          recorded: '',
+          author: { id: 'oidc:coord-a' },
+        },
+      ],
+      'not-an-array',
+      [{ shapeId: 'highAllocation', path: 'declaredAmount', basis: 'bad-digest', recorded: '2026-12-02T14:00:00Z', author: { id: 'oidc:coord-a' } }],
+    ];
+
+    for (const badExplanations of malformedPayloads) {
+      const { fetch } = recordingFetch((request) => {
+        const path = new URL(request.url).pathname;
+        if (request.method === 'PATCH' && path === '/drafts/draft-exp-1') {
+          return jsonResponse({
+            draft_id: 'draft-exp-1',
+            draft_version: 2,
+            definition_version: '1.0.0',
+            is_initialization_only: false,
+            canonical_response: {
+              $formspecResponse: '1.0',
+              id: 'resp-1',
+              definitionUrl: DEF_URL,
+              definitionVersion: '1.0.0',
+              status: 'in_progress',
+              authored: '2026-12-02T14:00:00Z',
+              data: { declaredAmount: 10 },
+              explanations: badExplanations,
+            },
+            draft_snapshot: { definitionUrl: DEF_URL, definitionVersion: '1.0.0', data: {} },
+            selection_pins: {},
+          });
+        }
+        return jsonResponse({ detail: 'unexpected route' }, 500);
+      });
+
+      const port = new HttpDraftPort({
+        baseUrl: 'https://source.example.test',
+        scopeKeys: { main: SCOPE_KEY },
+        fetchImpl: fetch,
+        resolveForm: async () => ({ formId: 'form-exp', formVersionId: 'fv-1' }),
+      });
+
+      const result = await port.save({
+        key: { scope: 'main', definitionUrl: DEF_URL },
+        definitionVersion: '1.0.0',
+        snapshotJson: `{"definitionUrl":"${DEF_URL}","definitionVersion":"1.0.0","data":{"declaredAmount":10}}`,
+        responseJson: `{"$formspecResponse":"1.0","id":"resp-1","definitionUrl":"${DEF_URL}","definitionVersion":"1.0.0","status":"in_progress","authored":"2026-12-02T14:00:00Z","data":{"declaredAmount":10}}`,
+        explanations: [],
+        summary: null,
+        expectedRevision: 'draft-exp-1:1',
+      });
+
+      expect(result).toEqual({ status: 'unavailable' });
+    }
+  });
+
+  it('saveDraftRevisionRaw rejects invalid responseJson before dispatching any HTTP request', async () => {
+    const invalidCases = [
+      '{"data":{"a":1},}',
+      '[]',
+      '{"id":"r1"}',
+      '{"data":null}',
+      '{"data":[1,2]}',
+    ];
+
+    for (const badResponseJson of invalidCases) {
+      const { fetch, requests } = recordingFetch(() => {
+        throw new Error('HTTP request must not be dispatched for invalid responseJson');
+      });
+      const port = new HttpDraftPort({
+        baseUrl: 'https://source.example.test',
+        scopeKeys: { main: SCOPE_KEY },
+        fetchImpl: fetch,
+        resolveForm: async () => ({ formId: 'form-exp', formVersionId: 'fv-1' }),
+      });
+
+      await expect(
+        port.saveDraftRevisionRaw({
+          scope: 'main',
+          draftId: 'draft-exp-1',
+          responseJson: badResponseJson,
+          draftStateJson: '{"a":1}',
+          expectedDraftVersion: 1,
+        }),
+      ).rejects.toBeInstanceOf(HttpAdapterError);
+
+      expect(requests).toHaveLength(0);
+    }
+  });
 });
