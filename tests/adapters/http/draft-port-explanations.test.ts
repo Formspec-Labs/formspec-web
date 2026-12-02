@@ -1,0 +1,143 @@
+import { describe, expect, it } from 'vitest';
+import type { DraftSaveInput } from '@formspec-org/surface';
+import { HttpDraftPort } from '../../../src/adapters/http/draft-port.ts';
+import { parseScopeKey } from '../../../src/shared/scope-key.ts';
+import { jsonResponse, recordingFetch } from './test-fetch.ts';
+
+const SCOPE_KEY = parseScopeKey('a'.repeat(64));
+const DEF_URL = 'https://example.org/forms/explanations-unit';
+const EXACT_DEC = '123456789012345678.125';
+
+describe('HttpDraftPort explanations serialization & return stamps', () => {
+  it('forwards input.explanations into canonical_response without corrupting exact decimals and returns server stamps', async () => {
+    const unstampedExplanations: NonNullable<DraftSaveInput['explanations']> = [
+      {
+        shapeId: 'highAllocation',
+        path: 'declaredAmount',
+        basis: 'sha256:1111111111111111111111111111111111111111111111111111111111111111',
+        text: 'Approved multi-year allocation.',
+      },
+      {
+        group: true,
+        code: 'HIDDEN_ANSWERS_OMITTED',
+        paths: ['extraNote'],
+        basis: 'sha256:2222222222222222222222222222222222222222222222222222222222222222',
+      },
+    ];
+    const stampedExplanations: NonNullable<DraftSaveInput['explanations']> = [
+      {
+        shapeId: 'highAllocation',
+        path: 'declaredAmount',
+        basis: 'sha256:1111111111111111111111111111111111111111111111111111111111111111',
+        text: 'Approved multi-year allocation.',
+        recorded: '2026-12-02T14:00:00Z',
+        author: { id: 'oidc:coord-a' },
+      },
+      {
+        group: true,
+        code: 'HIDDEN_ANSWERS_OMITTED',
+        paths: ['extraNote'],
+        basis: 'sha256:2222222222222222222222222222222222222222222222222222222222222222',
+        recorded: '2026-12-02T14:00:00Z',
+        author: { id: 'oidc:coord-a' },
+      },
+    ];
+    let draftVersion = 1;
+
+    const { fetch, requests } = recordingFetch((request) => {
+      const path = new URL(request.url).pathname;
+      if (path === '/runtime/forms/form-exp') {
+        return jsonResponse({ form_id: 'form-exp', form_version_id: 'fv-1' });
+      }
+      if (request.method === 'POST' && path === '/runtime/forms/form-exp/drafts') {
+        return jsonResponse({
+          draft_id: 'draft-exp-1',
+          draft_version: 1,
+          definition_version: '1.0.0',
+          is_initialization_only: true,
+          canonical_response: null,
+          draft_snapshot: null,
+          selection_pins: {},
+        });
+      }
+      if (request.method === 'PATCH' && path === '/drafts/draft-exp-1') {
+        draftVersion += 1;
+        const body = request.body as { canonical_response: Record<string, unknown> };
+        const serverCanonical = {
+          ...body.canonical_response,
+          ...(Array.isArray(body.canonical_response.explanations)
+            ? { explanations: stampedExplanations }
+            : {}),
+        };
+        return new Response(
+          JSON.stringify({
+            draft_id: 'draft-exp-1',
+            draft_version: draftVersion,
+            definition_version: '1.0.0',
+            is_initialization_only: false,
+            canonical_response: serverCanonical,
+            draft_snapshot: { definitionUrl: DEF_URL, definitionVersion: '1.0.0', data: {} },
+            selection_pins: {},
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+      return jsonResponse({ detail: 'unexpected route' }, 500);
+    });
+
+    const port = new HttpDraftPort({
+      baseUrl: 'https://source.example.test',
+      scopeKeys: { main: SCOPE_KEY },
+      fetchImpl: fetch,
+      resolveForm: async () => ({ formId: 'form-exp', formVersionId: 'fv-1' }),
+    });
+
+    const responseJson =
+      `{"$formspecResponse":"1.0","id":"resp-1","definitionUrl":"${DEF_URL}","definitionVersion":"1.0.0","status":"in_progress","authored":"2026-12-02T14:00:00Z","data":{"declaredAmount":${EXACT_DEC}},"explanations":[]}`;
+    const snapshotJson =
+      `{"definitionUrl":"${DEF_URL}","definitionVersion":"1.0.0","data":{"declaredAmount":${EXACT_DEC},"extraNote":"kept"}}`;
+
+    const saved = await port.save({
+      key: { scope: 'main', definitionUrl: DEF_URL },
+      definitionVersion: '1.0.0',
+      snapshotJson,
+      responseJson,
+      explanations: unstampedExplanations,
+      summary: null,
+      expectedRevision: null,
+    });
+
+    expect(saved).toEqual({
+      status: 'saved',
+      revision: 'draft-exp-1:2',
+      explanations: stampedExplanations,
+    });
+
+    const patchReq = requests.find((r) => r.method === 'PATCH');
+    expect(patchReq?.bodyText).toContain(`"declaredAmount":${EXACT_DEC}`);
+    expect((patchReq?.body as { canonical_response: { explanations?: unknown } }).canonical_response.explanations).toEqual(
+      unstampedExplanations,
+    );
+
+    // Clearing explanations (`[]`) removes canonical_response.explanations cleanly.
+    const cleared = await port.save({
+      key: { scope: 'main', definitionUrl: DEF_URL },
+      definitionVersion: '1.0.0',
+      snapshotJson,
+      responseJson,
+      explanations: [],
+      summary: null,
+      expectedRevision: 'draft-exp-1:2',
+    });
+    expect(cleared).toEqual({
+      status: 'saved',
+      revision: 'draft-exp-1:3',
+      explanations: [],
+    });
+    const clearPatchReq = requests.filter((r) => r.method === 'PATCH').at(-1);
+    expect(
+      (clearPatchReq?.body as { canonical_response: Record<string, unknown> }).canonical_response.explanations,
+    ).toBeUndefined();
+    expect(clearPatchReq?.bodyText).toContain(`"declaredAmount":${EXACT_DEC}`);
+  });
+});

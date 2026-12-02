@@ -23,6 +23,10 @@ import type {
 } from '@formspec-org/surface';
 import { canonicalDraftProgress } from '@formspec-org/surface';
 import type {
+  Author,
+  Explanation,
+  GroupedAcknowledgement,
+  InstanceExplanation,
   ResponseSelectionDelivery,
   ResponseSelectionOutcome,
   ResponseSelectionRequest,
@@ -207,6 +211,61 @@ function newIdempotencyKey(prefix: string): string {
 
 function isSha256Digest(value: unknown): value is Sha256Digest {
   return typeof value === 'string' && /^sha256:[0-9a-f]{64}$/.test(value);
+}
+
+function parseSavedAuthor(value: unknown): Author | undefined {
+  if (!isRecord(value) || typeof value.id !== 'string' || value.id.length === 0) return undefined;
+  return typeof value.name === 'string'
+    ? { id: value.id, name: value.name }
+    : { id: value.id };
+}
+
+function parseSavedExplanations(raw: unknown): readonly Explanation[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const out: Explanation[] = [];
+  for (const item of raw) {
+    if (!isRecord(item) || !isSha256Digest(item.basis) || typeof item.recorded !== 'string') {
+      return undefined;
+    }
+    const author = parseSavedAuthor(item.author);
+    if (!author) return undefined;
+    if (item.group === true) {
+      if (typeof item.code !== 'string' || !Array.isArray(item.paths) || item.paths.length === 0) {
+        return undefined;
+      }
+      const paths: string[] = [];
+      for (const p of item.paths) {
+        if (typeof p !== 'string') return undefined;
+        paths.push(p);
+      }
+      const [firstPath, ...restPaths] = paths;
+      if (firstPath === undefined) return undefined;
+      const ack: GroupedAcknowledgement = {
+        code: item.code,
+        group: true,
+        paths: [firstPath, ...restPaths],
+        basis: item.basis,
+        author,
+        recorded: item.recorded,
+        ...(typeof item.partyRef === 'string' ? { partyRef: item.partyRef } : {}),
+      };
+      out.push(ack);
+    } else {
+      if (typeof item.shapeId !== 'string' || typeof item.path !== 'string') {
+        return undefined;
+      }
+      const inst: InstanceExplanation = {
+        shapeId: item.shapeId,
+        path: item.path,
+        basis: item.basis,
+        author,
+        recorded: item.recorded,
+        ...(typeof item.text === 'string' ? { text: item.text } : {}),
+      };
+      out.push(inst);
+    }
+  }
+  return out;
 }
 
 function parseSubject(value: unknown): NonNullable<DraftKey['subject']> | undefined {
@@ -453,6 +512,45 @@ export function extractJsonObjectMember(jsonText: string, memberName: string): s
     pos = skipWhitespace(jsonText, pos + 1);
   }
   return undefined;
+}
+
+function replaceJsonObjectMember(
+  jsonText: string,
+  memberName: string,
+  valueJson: string | undefined,
+): string {
+  const len = jsonText.length;
+  let pos = skipWhitespace(jsonText, 0);
+  if (pos >= len || jsonText[pos] !== '{') return jsonText;
+  pos = skipWhitespace(jsonText, pos + 1);
+  const parts: string[] = [];
+  if (pos < len && jsonText[pos] !== '}') {
+    while (pos < len) {
+      if (jsonText[pos] !== '"') return jsonText;
+      const keyEnd = scanJsonString(jsonText, pos);
+      if (keyEnd < 0) return jsonText;
+      const keyRaw = jsonText.slice(pos, keyEnd);
+      const parsedKey: unknown = JSON.parse(keyRaw);
+      if (typeof parsedKey !== 'string') return jsonText;
+      pos = skipWhitespace(jsonText, keyEnd);
+      if (pos >= len || jsonText[pos] !== ':') return jsonText;
+      const valStart = skipWhitespace(jsonText, pos + 1);
+      const valEnd = scanJsonValue(jsonText, valStart);
+      if (valEnd < 0) return jsonText;
+      if (parsedKey !== memberName) {
+        parts.push(`${keyRaw}:${jsonText.slice(valStart, valEnd)}`);
+      }
+      pos = skipWhitespace(jsonText, valEnd);
+      if (pos >= len) return jsonText;
+      if (jsonText[pos] === '}') break;
+      if (jsonText[pos] !== ',') return jsonText;
+      pos = skipWhitespace(jsonText, pos + 1);
+    }
+  }
+  if (valueJson !== undefined) {
+    parts.push(`${JSON.stringify(memberName)}:${valueJson}`);
+  }
+  return `{${parts.join(',')}}`;
 }
 
 function skipWhitespace(text: string, pos: number): number {
@@ -1095,13 +1193,21 @@ export class HttpDraftPort implements DraftPort {
         expectedDraftVersion = parsed.draftVersion;
       }
 
-      const dataSlice = extractJsonObjectMember(input.responseJson, 'data');
+      const responseJson =
+        input.explanations !== undefined
+          ? replaceJsonObjectMember(
+              input.responseJson,
+              'explanations',
+              input.explanations.length > 0 ? JSON.stringify(input.explanations) : undefined,
+            )
+          : input.responseJson;
+      const dataSlice = extractJsonObjectMember(responseJson, 'data');
       if (!dataSlice) return { status: 'unavailable' };
 
       const patchRes = await this.saveDraftRevisionRaw({
         scope: input.key.scope,
         draftId,
-        responseJson: input.responseJson,
+        responseJson,
         draftStateJson: dataSlice,
         snapshotJson: input.snapshotJson,
         expectedDraftVersion,
@@ -1123,9 +1229,15 @@ export class HttpDraftPort implements DraftPort {
         if (!view || view.draftId !== draftId || view.draftVersion <= expectedDraftVersion) {
           return { status: 'unavailable' };
         }
+        const returnedExplanations = parseSavedExplanations(view.canonicalResponse?.explanations);
         return {
           status: 'saved',
           revision: formatRevision(view.draftId, view.draftVersion),
+          ...(returnedExplanations !== undefined
+            ? { explanations: returnedExplanations }
+            : input.explanations !== undefined && input.explanations.length === 0
+              ? { explanations: [] }
+              : {}),
         };
       }
       if (patchRes.status === 409) return { status: 'conflict' };
