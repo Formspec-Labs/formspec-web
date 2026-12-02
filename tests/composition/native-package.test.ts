@@ -249,7 +249,7 @@ async function completeStudioFixture(scoped: boolean, subject = 'anon:fixture', 
   })[0];
   const signing = { ...test.signing, definition: { url: definition.url, version: definition.version },
     bundle: { id: bundle.manifest.id!, version: bundle.manifest.version! }, module: bundle.manifest.modules![0], modules: bundle.manifest.modules,
-    component: (bundle.manifest as typeof bundle.manifest & { components: { handle: string; url: string; version: string }[] })
+    component: (bundle.manifest as { components: { handle: string; url: string; version: string }[] })
       .components.find(ref => ref.handle === 'intake')!,
     bindings: Object.fromEntries(Object.keys(test.signing.bindings).map(name => [name, bindingFor(name)])),
     ...(scoped ? { signingScope: { surface: { url: 'urn:formspec:demo:d1:signing-app:surface', version: '0.3.3' },

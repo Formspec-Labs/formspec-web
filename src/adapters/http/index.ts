@@ -103,3 +103,8 @@ export {
   createHttpGrantedSpacesAdapter,
   type HttpGrantedSpacesAdapterConfig,
 } from './granted-spaces.ts';
+
+export {
+  createWosReviewDispositionStatusReader,
+  type WosReviewDispositionStatusReaderConfig,
+} from './wos-review-dispositions.ts';

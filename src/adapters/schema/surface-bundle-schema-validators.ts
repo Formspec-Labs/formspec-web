@@ -124,6 +124,10 @@ export async function loadCanonicalSigningContentValidator(): Promise<(value: un
   return value => Boolean(validate(value));
 }
 
+export type SurfaceDataSourcePayloadValidator = (
+  request: Pick<Parameters<DataSourcePayloadValidator>[0], 'schema' | 'value'>,
+) => ReturnType<DataSourcePayloadValidator>;
+
 /**
  * Build the host validator for a Data Sources entry's declared payload schema.
  *
@@ -131,7 +135,7 @@ export async function loadCanonicalSigningContentValidator(): Promise<(value: un
  * boundary accepts a valid local JSON Schema or the exact bundled Response root reference, refuses other remote references,
  * and caches a validator only after compilation succeeds.
  */
-export function createSurfaceDataSourcePayloadValidator(): DataSourcePayloadValidator {
+export function createSurfaceDataSourcePayloadValidator(): SurfaceDataSourcePayloadValidator {
   const ajv = createPayloadAjv();
   const compiledSchemas = new WeakMap<object, ValidateFunction>();
 
