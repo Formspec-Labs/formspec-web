@@ -17,6 +17,12 @@ export type {
   SurfaceBundleVerificationConfig,
   TokenValue,
 } from './types.ts';
+export {
+  loadHostedJsonConfig,
+  normalizeHostedEndpoint,
+  resolvePinnedEndpointOverride,
+  type LoadHostedJsonConfigOptions,
+} from './hosted-endpoint-config.ts';
 export { nativePackageSigningConfig, readNativePackageSigningConfig } from './native-package-signing.ts';
 export {
   readRuntimeConfig,
