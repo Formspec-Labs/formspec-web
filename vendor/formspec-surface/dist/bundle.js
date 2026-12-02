@@ -124,6 +124,11 @@ export function dereferenceBundleExport(bundle) {
         const document = lookup(ref, 'Screener');
         return document ? [{ ref, document }] : [];
     });
+    const componentRefs = [
+        ...(bundle.manifest.component ? [bundle.manifest.component] : []),
+        ...(bundle.manifest.components ?? []),
+    ];
+    const components = lookupAll(componentRefs, 'Component');
     const definitions = new Map();
     for (const ref of bundle.manifest.definitions ?? []) {
         const found = lookup(ref, 'Definition');
@@ -135,6 +140,7 @@ export function dereferenceBundleExport(bundle) {
         title: typeof bundle.manifest.title === 'string' ? bundle.manifest.title : undefined,
         surfaces,
         screenerHandles,
+        ...(components.length > 0 ? { components } : {}),
         localeDocuments: lookupAll(bundle.manifest.locales, 'Locale'),
         ...(entrySurface === undefined ? {} : { entrySurface }),
         surfaceRefs,
@@ -150,6 +156,59 @@ export function dereferenceBundleExport(bundle) {
         definitions,
         diagnostics,
     };
+}
+function collectBundleComponents(source) {
+    if ('surfaces' in source) {
+        return (source.components ?? []);
+    }
+    const refs = [
+        ...(source.manifest.component ? [source.manifest.component] : []),
+        ...(source.manifest.components ?? []),
+    ];
+    return refs.flatMap((ref) => {
+        const doc = source.documents?.[ref.url];
+        return isRecord(doc) ? [doc] : [];
+    });
+}
+/**
+ * Resolves the authored Definition Component document from a bundle's `component`
+ * or `components` entries with precedence: slot match -> route match -> definition-wide match,
+ * skipping `app-shell` component entries.
+ */
+export function createBundleComponentResolver(source) {
+    const docs = collectBundleComponents(source);
+    if (docs.length === 0)
+        return undefined;
+    return ({ surfaceRef, routeId, slotId, definition }) => {
+        const candidates = docs.filter((doc) => doc.targetDefinition?.url === definition.url);
+        return (candidates.find((doc) => doc.targetSurfaceRoutes?.some((target) => target.role !== 'app-shell' &&
+            target.surface.url === surfaceRef &&
+            target.route === routeId &&
+            target.slot !== undefined &&
+            target.slot === slotId)) ??
+            candidates.find((doc) => doc.targetSurfaceRoutes?.some((target) => target.role !== 'app-shell' &&
+                target.surface.url === surfaceRef &&
+                target.route === routeId &&
+                target.slot === undefined)) ??
+            candidates.find((doc) => !doc.targetSurfaceRoutes?.length));
+    };
+}
+/**
+ * Authorizes exclusively Data Source entries whose runtime declares
+ * `authorizationBoundary: 'formspec-session'`, refusing all others fail-closed.
+ */
+export function createSessionBoundaryDataSourceAuthorizer(bundle) {
+    const allowed = new Set();
+    for (const catalog of bundle.dataSources ?? []) {
+        for (const source of catalog.document.sources ?? []) {
+            if (source.runtime?.authorizationBoundary === 'formspec-session') {
+                allowed.add(`${catalog.catalogRef}\0${source.id}`);
+            }
+        }
+    }
+    return (request) => allowed.has(`${request.descriptor.catalogRef}\0${request.descriptor.sourceRef}`)
+        ? { status: 'authorized' }
+        : { status: 'refused', reason: 'Data source outside admitted session boundary' };
 }
 /**
  * A bundle is renderable when nothing it *lists* is absent. Structural absence

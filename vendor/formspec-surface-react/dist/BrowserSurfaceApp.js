@@ -35,7 +35,11 @@ export function BrowserSurfaceApp(input) {
     const { address, routeAddress, anchor, currentRouteAddress } = useSurfaceBrowserAddress(mode);
     const location = browser.read(routeAddress);
     const query = location?.query ?? new URLSearchParams();
-    const requestedScope = previewEditions ? query.get('edition') : null;
+    const preserveQueryParams = input.adapters?.preserveQueryParams ?? [];
+    // The edition picker owns its URL key when it can switch between preview scopes.
+    const ownsEditionQuery = !!previewEditions &&
+        (previewEditions.length > 1 || !preserveQueryParams.includes('edition'));
+    const requestedScope = ownsEditionQuery ? query.get('edition') : null;
     const edition = previewEditions?.find(option => option.scope === requestedScope) ?? previewEditions?.[0];
     const bundle = edition?.bundle ?? input.bundle;
     const props = edition?.adapters ?? input.adapters ?? {};
@@ -156,9 +160,17 @@ export function BrowserSurfaceApp(input) {
         : props.widgetActionExecutor, [drafts, props.widgetActionExecutor, bundle.definitions, visit, address]);
     function resolveHref(href, scope = previewScope) {
         const { path, query } = splitSurfaceLocation(href);
-        if (scope !== undefined)
+        if (mode === 'history' && preserveQueryParams.length > 0) {
+            const current = new URLSearchParams(window.location.search);
+            for (const key of preserveQueryParams) {
+                if (!query.has(key))
+                    for (const value of current.getAll(key))
+                        query.append(key, value);
+            }
+        }
+        if (ownsEditionQuery && scope !== undefined)
             query.set('edition', scope);
-        else
+        else if (!preserveQueryParams.includes('edition'))
             query.delete('edition');
         return browser.href(path, query);
     }
@@ -200,7 +212,7 @@ export function BrowserSurfaceApp(input) {
         search.delete('field');
         return `${path}?${search}`;
     }
-    return _jsx(SurfaceAppView, { ...props, bundle: bundle, model: model, location: path ?? '', dataSourceLoader: dataSourceLoader, widgetActionExecutor: widgetActionExecutor, dataSourceRevision: request => {
+    return _jsx(SurfaceAppView, { ...props, mastheadControls: input.adapters?.mastheadControls ?? props.mastheadControls, mastheadPanel: input.adapters?.mastheadPanel ?? props.mastheadPanel, bundle: bundle, model: model, location: path ?? '', dataSourceLoader: dataSourceLoader, widgetActionExecutor: widgetActionExecutor, dataSourceRevision: request => {
             const ownerRevision = props.dataSourceRevision?.(request);
             const tracksDraft = drafts && (request.descriptor.source.runtime.delivery === 'draft' ||
                 (responses && request.responseSelection !== undefined));
@@ -224,7 +236,7 @@ export function BrowserSurfaceApp(input) {
             reportSave: notice => {
                 // Ignore an old edition's result even when Back changes the address during a write.
                 const currentScope = previewEditions
-                    ? browser.read(currentRouteAddress())?.query.get('edition') ?? previewEditions[0].scope
+                    ? (ownsEditionQuery ? browser.read(currentRouteAddress())?.query.get('edition') : null) ?? previewEditions[0].scope
                     : undefined;
                 if (currentScope === previewScope && currentVisit.current === visit) {
                     setSave({ scope: previewScope, generation: props.sessionGeneration, notice });

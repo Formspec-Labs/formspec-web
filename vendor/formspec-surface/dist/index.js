@@ -26,8 +26,8 @@ export { dataSourceAvailableToDefinitionForm, loadDefinitionFormInitialData, pla
 export { createSurfaceSemanticOutputRegistry, } from './semantic-output.js';
 export { collectSlotBreakpointThresholds, planTransitions, plannedDefinitionFormActionRefs, responseActionsDocumentForDefinition, findUniquePlainAction, slotSuppliedTriggers, } from './transitions.js';
 export { planMatchedRoute, } from './route-plan.js';
-export { bundleIsRenderable, dereferenceBundleExport, } from './bundle.js';
-export { SURFACE_SCENARIO_DIAGNOSTIC_CODES, createSurfacePreviewRuntime, deriveSurfacePreviewScenario, validateSurfacePreviewScenario, } from './preview-scenario.js';
+export { bundleIsRenderable, createBundleComponentResolver, createSessionBoundaryDataSourceAuthorizer, dereferenceBundleExport, } from './bundle.js';
+export { SURFACE_SCENARIO_DIAGNOSTIC_CODES, createSurfacePreviewRuntime, deriveSurfacePreviewScenario, validateSurfacePreviewScenario, withUnfiledWalkProfile, } from './preview-scenario.js';
 export { snapshotFiniteJson, canonicalFiniteJson } from "./finite-json.js";
 export { captureResponseFieldMetadata, } from './response-field-metadata.js';
 export * from "./screener-slot.js";

@@ -1,50 +1,9 @@
 /** @filedesc Admit a preview bundle and compose its scenario and edition-scoped filing adapters. */
 import { resolvePageSequence } from '@formspec-org/layout';
-import { bundleIsRenderable, composeSurfaceApp, createSurfacePreviewRuntime, createThemeAuthority, dereferenceBundleExport, deriveSurfacePreviewScenario, filingAction, validateSurfacePreviewScenario, } from '@formspec-org/surface';
+import { bundleIsRenderable, composeSurfaceApp, createBundleComponentResolver, createSurfacePreviewRuntime, createThemeAuthority, dereferenceBundleExport, deriveSurfacePreviewScenario, filingAction, validateSurfacePreviewScenario, } from '@formspec-org/surface';
 import { createBrowserFilingStore, previewResponseRecordTools, } from './browser-draft-port.js';
 import { previewFilingInvoker } from './preview-filing-invoker.js';
 import { starterWidgetModule } from './widgets/index.js';
-function bundleComponentResolver(source, explicit) {
-    if (explicit)
-        return explicit;
-    const manifest = source.manifest;
-    const refs = [
-        ...(manifest.component ? [manifest.component] : []),
-        ...(manifest.components ?? []),
-    ];
-    const docs = refs.flatMap(ref => {
-        const doc = source.documents?.[ref.url];
-        return doc && typeof doc === 'object' && !Array.isArray(doc) ? [doc] : [];
-    });
-    if (docs.length === 0)
-        return undefined;
-    return ({ surfaceRef, routeId, slotId, definition }) => {
-        const candidates = docs.filter(doc => doc.targetDefinition?.url === definition.url);
-        const slotMatch = candidates.find(doc => {
-            const targetRoutes = doc.targetSurfaceRoutes;
-            return Boolean(targetRoutes?.some(target => target.role !== 'app-shell' &&
-                target.surface.url === surfaceRef &&
-                target.route === routeId &&
-                target.slot !== undefined &&
-                target.slot === slotId));
-        });
-        if (slotMatch)
-            return slotMatch;
-        const routeMatch = candidates.find(doc => {
-            const targetRoutes = doc.targetSurfaceRoutes;
-            return Boolean(targetRoutes?.some(target => target.role !== 'app-shell' &&
-                target.surface.url === surfaceRef &&
-                target.route === routeId &&
-                target.slot === undefined));
-        });
-        if (routeMatch)
-            return routeMatch;
-        return candidates.find(doc => {
-            const targetRoutes = doc.targetSurfaceRoutes;
-            return !targetRoutes?.length;
-        });
-    };
-}
 function bundleSectionPlans(bundle, resolveDefinitionComponent) {
     const themeAuthority = createThemeAuthority(bundle.tenantTheme ? { tenantTheme: bundle.tenantTheme } : {});
     return definition => {
@@ -93,7 +52,7 @@ export async function createSurfacePreviewEdition(input) {
     }
     const { scenario, preparedFixtures } = validation;
     const runtime = createSurfacePreviewRuntime(scenario, input.profileId);
-    const resolveDefinitionComponent = bundleComponentResolver(input.source, input.resolveDefinitionComponent);
+    const resolveDefinitionComponent = input.resolveDefinitionComponent ?? createBundleComponentResolver(bundle);
     const fixtures = scenario.profiles[runtime.profileId];
     if (!fixtures)
         throw new Error(`Scenario profile "${runtime.profileId}" is not defined.`);

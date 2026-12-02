@@ -369,8 +369,11 @@ const selectedWorkspaces = new Set(selectedPackages.map(pkg => pkg.workspace));
 if (selectedWorkspaces.has(formspecRoot)) selectedWorkspaces.add(integrityRoot);
 for (const workspace of [integrityRoot, formspecRoot].filter(dir => selectedWorkspaces.has(dir))) {
   const manifest = join(workspace, 'package.json');
-  if (existsSync(manifest) && readJson(manifest).scripts?.build) {
-    const result = spawnSync('npm', ['run', 'build'], { cwd: workspace, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
+  const scripts = existsSync(manifest) ? readJson(manifest).scripts : undefined;
+  const buildScript =
+    workspace === formspecRoot && !checksWasm && scripts?.['build:ts'] ? 'build:ts' : 'build';
+  if (scripts?.[buildScript]) {
+    const result = spawnSync('npm', ['run', buildScript], { cwd: workspace, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
     if (result.status !== 0) {
       throw new Error(`Upstream workspace build failed in ${workspace}:\n${result.stdout}${result.stderr}`);
     }

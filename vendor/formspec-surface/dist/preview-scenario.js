@@ -668,3 +668,200 @@ export function createSurfacePreviewRuntime(scenario, profileId = scenario.defau
         executeTransition,
     };
 }
+function resolveRouteWalkTargets(bundle, routePath) {
+    const trimmed = routePath.trim().replace(/^#/, '');
+    const queryAt = trimmed.indexOf('?');
+    const pathname = queryAt >= 0 ? trimmed.slice(0, queryAt) : trimmed;
+    const search = queryAt >= 0 ? trimmed.slice(queryAt + 1) : '';
+    if (!pathname.startsWith('/')) {
+        return { definitionUrls: [], mintedDrafts: [] };
+    }
+    const app = composeSurfaceApp(bundle.surfaces, {
+        ...(bundle.entrySurface === undefined ? {} : { entrySurface: bundle.entrySurface }),
+    });
+    const matched = matchRoute(app, pathname);
+    if (!matched.match) {
+        return { definitionUrls: [], mintedDrafts: [] };
+    }
+    const requestedSlot = new URLSearchParams(search).get('slot');
+    const formSlots = matched.match.handle.route.slots.filter((slot) => slot.slotType === 'definition-form' &&
+        isRecord(slot.binding) &&
+        typeof slot.binding.definitionRef === 'string');
+    const exactSlot = requestedSlot
+        ? formSlots.filter((slot) => slot.id === requestedSlot)
+        : [];
+    const selectedSlots = exactSlot.length > 0 ? exactSlot : formSlots;
+    const definitionUrls = selectedSlots.map((slot) => slot.binding.definitionRef);
+    const mintedDrafts = [];
+    const seenDraftKeys = new Set();
+    const routeParams = matched.match.params;
+    for (const slot of selectedSlots) {
+        const definition = bundle.definitions.get(slot.binding.definitionRef);
+        const subject = definition?.subject;
+        if (!subject || !isRecord(subject.keys))
+            continue;
+        const entries = Object.entries(subject.keys);
+        if (!entries.some(([, field]) => isRecord(field) && field.minted === true))
+            continue;
+        const subjectKeyMap = isRecord(slot.binding.subjectKeys) ? slot.binding.subjectKeys : undefined;
+        const keys = {};
+        let valid = true;
+        for (const [keyName, keyField] of entries) {
+            const paramName = subjectKeyMap && typeof subjectKeyMap[keyName] === 'string'
+                ? subjectKeyMap[keyName]
+                : keyName;
+            const raw = routeParams[paramName];
+            if (typeof raw !== 'string' || raw.length === 0) {
+                valid = false;
+                break;
+            }
+            if (isRecord(keyField) && keyField.dataType === 'integer') {
+                if (!/^-?[0-9]+$/u.test(raw)) {
+                    valid = false;
+                    break;
+                }
+                const parsed = Number.parseInt(raw, 10);
+                if (!Number.isSafeInteger(parsed)) {
+                    valid = false;
+                    break;
+                }
+                keys[keyName] = parsed;
+            }
+            else {
+                keys[keyName] = raw;
+            }
+        }
+        if (!valid)
+            continue;
+        const dedupKey = `${definition.url}\0${JSON.stringify(keys)}`;
+        if (seenDraftKeys.has(dedupKey))
+            continue;
+        seenDraftKeys.add(dedupKey);
+        mintedDrafts.push({
+            definitionUrl: definition.url,
+            ...(definition.version ? { definitionVersion: definition.version } : {}),
+            subject: { type: subject.type, keys },
+            data: {},
+        });
+    }
+    return { definitionUrls, mintedDrafts };
+}
+function profileScore(profile) {
+    const decisions = Array.isArray(profile.decisions) ? profile.decisions : [];
+    let acceptedCount = 0;
+    for (const entry of decisions) {
+        if (isRecord(entry) &&
+            isRecord(entry.decision) &&
+            entry.decision.status === 'decided' &&
+            entry.decision.review === 'accepted') {
+            acceptedCount += 1;
+        }
+    }
+    const filingsCount = Array.isArray(profile.filings) ? profile.filings.length : 0;
+    return [acceptedCount, decisions.length, filingsCount];
+}
+function selectRichestProfile(profiles) {
+    let bestProfile;
+    let bestScore = [-1, -1, -1];
+    for (const profile of Object.values(profiles)) {
+        const score = profileScore(profile);
+        if (score[0] > bestScore[0] ||
+            (score[0] === bestScore[0] &&
+                (score[1] > bestScore[1] || (score[1] === bestScore[1] && score[2] > bestScore[2])))) {
+            bestScore = score;
+            bestProfile = profile;
+        }
+    }
+    return bestProfile;
+}
+function parseFilingIdentity(entry) {
+    if (!isRecord(entry) || typeof entry.responseJson !== 'string') {
+        return undefined;
+    }
+    try {
+        const parsed = JSON.parse(entry.responseJson);
+        if (!isRecord(parsed)) {
+            return undefined;
+        }
+        return {
+            ...(typeof parsed.id === 'string' ? { id: parsed.id } : {}),
+            ...(typeof parsed.definitionUrl === 'string' ? { definitionUrl: parsed.definitionUrl } : {}),
+        };
+    }
+    catch {
+        return undefined;
+    }
+}
+/**
+ * Clones a preview scenario and adds an unfiled walk profile that preserves host
+ * authorization and source fixtures from `baseProfileId` while keeping target
+ * Definition(s) unfiled (retaining prerequisite filings/decisions when excluding
+ * specific Definition URL(s) or route slots, or clearing all filings otherwise).
+ */
+export function withUnfiledWalkProfile(scenario, options = {}) {
+    const clone = structuredClone(scenario);
+    if (typeof clone !== 'object' || clone === null || Array.isArray(clone)) {
+        return clone;
+    }
+    const record = clone;
+    const profiles = record.profiles;
+    if (typeof profiles !== 'object' || profiles === null || Array.isArray(profiles)) {
+        return clone;
+    }
+    const targetProfileId = options.profileId ?? 'walk';
+    const routeTargets = options.bundle && options.routePath
+        ? resolveRouteWalkTargets(options.bundle, options.routePath)
+        : { definitionUrls: [], mintedDrafts: [] };
+    const excludedUrls = new Set([
+        ...(options.excludeDefinitionUrls ?? []),
+        ...routeTargets.definitionUrls,
+    ]);
+    const baseFromOption = options.baseProfileId && Object.hasOwn(profiles, options.baseProfileId)
+        ? profiles[options.baseProfileId]
+        : undefined;
+    if (excludedUrls.size === 0) {
+        const baseProfileId = options.baseProfileId ?? 'fresh';
+        const base = (Object.hasOwn(profiles, baseProfileId) ? profiles[baseProfileId] : undefined) ??
+            (record.defaultProfile && Object.hasOwn(profiles, record.defaultProfile)
+                ? profiles[record.defaultProfile]
+                : undefined) ??
+            Object.values(profiles)[0];
+        profiles[targetProfileId] = {
+            authorization: base?.authorization ?? { default: 'authorized' },
+            sources: Array.isArray(base?.sources) ? base.sources : [],
+            filings: [],
+            decisions: [],
+            ...(routeTargets.mintedDrafts.length > 0 ? { drafts: routeTargets.mintedDrafts } : {}),
+        };
+        return clone;
+    }
+    const base = baseFromOption ??
+        selectRichestProfile(profiles) ??
+        (record.defaultProfile && Object.hasOwn(profiles, record.defaultProfile)
+            ? profiles[record.defaultProfile]
+            : undefined) ??
+        Object.values(profiles)[0];
+    const retainedFilings = [];
+    const retainedResponseIds = new Set();
+    for (const entry of Array.isArray(base?.filings) ? base.filings : []) {
+        const identity = parseFilingIdentity(entry);
+        if (identity?.definitionUrl && excludedUrls.has(identity.definitionUrl)) {
+            continue;
+        }
+        retainedFilings.push(entry);
+        if (identity?.id) {
+            retainedResponseIds.add(identity.id);
+        }
+    }
+    const retainedDecisions = (Array.isArray(base?.decisions) ? base.decisions : []).filter((entry) => isRecord(entry) &&
+        typeof entry.responseId === 'string' &&
+        retainedResponseIds.has(entry.responseId));
+    profiles[targetProfileId] = {
+        authorization: base?.authorization ?? { default: 'authorized' },
+        sources: Array.isArray(base?.sources) ? base.sources : [],
+        filings: retainedFilings,
+        decisions: retainedDecisions,
+        ...(routeTargets.mintedDrafts.length > 0 ? { drafts: routeTargets.mintedDrafts } : {}),
+    };
+    return clone;
+}

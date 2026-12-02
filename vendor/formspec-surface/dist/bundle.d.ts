@@ -39,10 +39,11 @@
  * gaps named. {@link bundleIsRenderable} reports structural readiness only;
  * authenticity and deployment admission remain separate host decisions.
  */
-import type { LocaleDocument, ExperienceDocument, FormDefinition, OntologyDocument, ReferencesDocument, RegistryDocument, ResponseActionsDocument, SurfaceDocument, ThemeDocument } from '@formspec-org/types';
+import type { ComponentDocument, LocaleDocument, ExperienceDocument, FormDefinition, OntologyDocument, ReferencesDocument, RegistryDocument, ResponseActionsDocument, SurfaceDocument, ThemeDocument } from '@formspec-org/types';
 import type { ScreenerDocumentHandle } from './screener-slot.js';
-import type { DataSourceCatalogHandle } from './data-source-loader.js';
+import type { DataSourceAuthorizer, DataSourceCatalogHandle } from './data-source-loader.js';
 import type { MappingDocumentHandle } from './definition-form-initial-data.js';
+import type { SurfaceDefinitionComponentResolver } from './slot-plan.js';
 import { type SurfaceDiagnostic } from './diagnostics.js';
 import type { ExperienceDocumentHandle } from './experience-unit.js';
 export interface BundleArtifactRef {
@@ -65,6 +66,10 @@ export interface BundleManifest {
     locales?: readonly (BundleArtifactRef & {
         locale: string;
     })[];
+    /** Legacy single Component association. */
+    component?: BundleArtifactRef;
+    /** Ordered Component associations. */
+    components?: readonly BundleArtifactRef[];
     definitions?: readonly BundleArtifactRef[];
     experience?: BundleArtifactRef;
     experiences?: readonly BundleArtifactRef[];
@@ -100,6 +105,8 @@ export interface ResolvedBundle {
     manifest: BundleManifest;
     title: string | undefined;
     screenerHandles?: readonly ScreenerDocumentHandle[];
+    /** Manifested Component documents loaded alongside Definitions and Surfaces. */
+    components?: readonly ComponentDocument[];
     /** Manifested Locale resources; each renderer selects its own exact target. */
     localeDocuments?: readonly LocaleDocument[];
     surfaces: readonly SurfaceDocument[];
@@ -153,6 +160,17 @@ export interface ResolvedBundle {
     diagnostics: readonly SurfaceDiagnostic[];
 }
 export declare function dereferenceBundleExport(bundle: BundleExport): ResolvedBundle;
+/**
+ * Resolves the authored Definition Component document from a bundle's `component`
+ * or `components` entries with precedence: slot match -> route match -> definition-wide match,
+ * skipping `app-shell` component entries.
+ */
+export declare function createBundleComponentResolver(source: ResolvedBundle | BundleExport): SurfaceDefinitionComponentResolver | undefined;
+/**
+ * Authorizes exclusively Data Source entries whose runtime declares
+ * `authorizationBoundary: 'formspec-session'`, refusing all others fail-closed.
+ */
+export declare function createSessionBoundaryDataSourceAuthorizer(bundle: ResolvedBundle): DataSourceAuthorizer;
 /**
  * A bundle is renderable when nothing it *lists* is absent. Structural absence
  * only — this makes no claim about validity or authenticity, returns no

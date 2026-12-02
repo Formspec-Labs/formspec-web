@@ -211,6 +211,10 @@ export interface SurfaceAppProps extends UseSurfaceAppInput {
     setDocumentTitle?: boolean | undefined;
     /** Above the navigation — verification chrome, tenant header, whatever the host has. */
     header?: ReactNode;
+    /** Host controls displayed alongside the browser controls in the shared masthead. */
+    mastheadControls?: ReactNode;
+    /** Host content below the masthead row, included in the sticky header measurement. */
+    mastheadPanel?: ReactNode;
     /** Host-owned presentation title for the default banner and browser title. */
     appTitle?: string | undefined;
     /** Host-owned route presentation; explicit navigation labels still take precedence. */

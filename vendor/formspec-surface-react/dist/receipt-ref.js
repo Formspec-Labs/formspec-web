@@ -18,7 +18,5 @@ export function filingStatusLabel(status, strings) {
  */
 export function FormattedReceiptRef({ reference }) {
     const parts = reference.split(':');
-    if (parts.length <= 1)
-        return reference;
-    return parts.map((part, index) => (_jsxs(Fragment, { children: [index > 0 ? _jsxs(_Fragment, { children: [":", _jsx("wbr", {})] }) : null, part] }, index)));
+    return (_jsx("span", { className: "fs-surface-receipt-ref", translate: "no", children: parts.map((part, index) => (_jsxs(Fragment, { children: [index > 0 ? _jsxs(_Fragment, { children: [":", _jsx("wbr", {})] }) : null, part] }, index))) }));
 }

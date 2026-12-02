@@ -18,6 +18,8 @@ export interface SurfaceBrowserVisit {
 }
 export type SurfaceHostAdapters = Omit<SurfaceAppProps, 'bundle' | 'location' | 'onNavigate' | 'resolveNavigationHref' | 'activeLocale' | 'header' | 'appTitle' | 'strings' | 'resolveRouteTitle' | 'navigationLabel'> & {
     mode?: SurfaceBrowserMode;
+    /** Host-owned history query keys to carry across Surface navigation. */
+    preserveQueryParams?: readonly string[];
     responses?: ResponseSelector;
     withResponseLoader?: (readResponse: DataSourceLoader) => DataSourceLoader;
     /** Storage selected by this composition. */
@@ -36,7 +38,7 @@ export type BrowserSurfaceAppProps = {
     previewEditions?: never;
 } | {
     previewEditions: PreviewEditions;
-    adapters?: Pick<SurfaceHostAdapters, 'mode'>;
+    adapters?: Pick<SurfaceHostAdapters, 'mode' | 'mastheadControls' | 'mastheadPanel' | 'preserveQueryParams'>;
     bundle?: never;
 };
 export declare function BrowserSurfaceApp(input: BrowserSurfaceAppProps): import("react/jsx-runtime").JSX.Element;

@@ -81,3 +81,27 @@ export declare function deriveSurfacePreviewScenario(bundle: ResolvedBundle): Su
  * and duplicate overrides all refuse rather than falling back by source id.
  */
 export declare function createSurfacePreviewRuntime(scenario: SurfacePreviewScenario, profileId?: string): SurfacePreviewRuntime;
+export interface UnfiledWalkProfileOptions {
+    /** Destination profile key to populate cleanly (defaults to `'walk'`). */
+    readonly profileId?: string;
+    /**
+     * Source profile whose authorization, host source fixtures, and (when excluding specific
+     * target Definition URLs) prerequisite filings/decisions are retained.
+     * Defaults to `'fresh'` when clearing all filings, or the richest profile (most accepted
+     * decisions, tie-broken by decisions then filings) when excluding target Definition URL(s).
+     */
+    readonly baseProfileId?: string;
+    /** Optional Definition URL(s) to keep unfiled while preserving prerequisite filings/decisions. */
+    readonly excludeDefinitionUrls?: readonly string[];
+    /** Optional resolved bundle paired with `routePath` to derive `excludeDefinitionUrls` from the route's `definition-form` slot(s). */
+    readonly bundle?: ResolvedBundle;
+    /** Optional app route path (e.g. `'/plans/2025/2026?slot=form'` or `'#/plans/2025/2026?slot=form'`). */
+    readonly routePath?: string;
+}
+/**
+ * Clones a preview scenario and adds an unfiled walk profile that preserves host
+ * authorization and source fixtures from `baseProfileId` while keeping target
+ * Definition(s) unfiled (retaining prerequisite filings/decisions when excluding
+ * specific Definition URL(s) or route slots, or clearing all filings otherwise).
+ */
+export declare function withUnfiledWalkProfile(scenario: unknown, options?: UnfiledWalkProfileOptions): unknown;

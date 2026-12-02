@@ -474,6 +474,8 @@ export function SurfaceAppView(props) {
     const overviewDestination = useMemo(() => routePlan
         ? resolveOverviewDestination(model.app, routePlan, browser?.entryPath, navigationParams)
         : browser?.entryPath, [model.app, routePlan, browser?.entryPath, navigationParams]);
+    const showHeader = Boolean(props.header !== undefined || appTitle || browser ||
+        props.mastheadControls != null || props.mastheadPanel != null);
     useEffect(() => {
         const rootEl = appRoot.current;
         const headerEl = headerRef.current;
@@ -529,18 +531,18 @@ export function SurfaceAppView(props) {
             window.removeEventListener("resize", syncHeaderOffset);
             window.removeEventListener("scroll", syncHeaderOffset);
         };
-    }, [browser, appTitle, props.header]);
+    }, [showHeader]);
     return (_jsxs("div", { ref: appRoot, className: "fs-surface-app", "data-fs-appearance": formSession?.appearance, lang: browser ? props.activeLocale : undefined, dir: browser && props.activeLocale ? browser.direction : undefined, ...brandTrace, children: [_jsx("a", { className: "fs-surface-skip-link", href: "#fs-surface-main", onClick: (event) => {
                     event.preventDefault();
                     main.current?.focus();
-                }, children: "Skip to main content" }), setDocumentTitle && title && _jsx(SurfaceDocumentTitle, { title: title }), (props.header !== undefined || appTitle || browser) && (_jsx("header", { ref: headerRef, className: "fs-surface-header", children: _jsxs("div", { className: "fs-surface-header__inner", children: [props.header ?? (appTitle && (entryPath !== undefined && entryHref !== undefined
-                            ? _jsx("a", { className: "fs-surface-brand", href: entryHref, ...brandTrace, onClick: event => {
-                                    if (!isPlainLinkClick(event))
-                                        return;
-                                    event.preventDefault();
-                                    onNavigate(entryPath);
-                                }, children: appTitle })
-                            : _jsx("span", { className: "fs-surface-brand", ...brandTrace, children: appTitle }))), browser && (browser.editionPicker || hostAppearance === undefined) && (_jsxs("div", { className: "fs-surface-masthead-controls", children: [browser.editionPicker, hostAppearance === undefined && browser.appearancePicker] })), browser && (_jsx("p", { className: "fs-surface-save-notice", role: browser.saveNoticeLive === false ? undefined : "status", children: browser.saveNotice }))] }) })), _jsxs("div", { className: "fs-surface-shell", children: [_jsx(SurfaceNav, { app: model.app, location: location, routeParams: navigationParams, onNavigate: onNavigate, resolveNavigationHref: props.resolveNavigationHref, label: props.navigationLabel ?? strings("navigationLabel"), menuLabel: props.navigationLabel ?? strings("navigationLabel"), resolveRouteTitle: props.resolveRouteTitle }), _jsx("main", { ref: main, id: "fs-surface-main", tabIndex: -1, className: "fs-surface-main", children: routePlan ? (_jsx(SurfaceRouteView, { plan: routePlan, formSession: formSession, overviewDestination: overviewDestination, bandPreferenceScope: JSON.stringify([bundle.manifest.id, props.viewerPreferenceKey, browser?.previewScope]), formStatus: {
+                }, children: "Skip to main content" }), setDocumentTitle && title && _jsx(SurfaceDocumentTitle, { title: title }), showHeader && (_jsxs("header", { ref: headerRef, className: "fs-surface-header", children: [_jsxs("div", { className: "fs-surface-header__inner", children: [props.header ?? (appTitle && (entryPath !== undefined && entryHref !== undefined
+                                ? _jsx("a", { className: "fs-surface-brand", href: entryHref, ...brandTrace, onClick: event => {
+                                        if (!isPlainLinkClick(event))
+                                            return;
+                                        event.preventDefault();
+                                        onNavigate(entryPath);
+                                    }, children: appTitle })
+                                : _jsx("span", { className: "fs-surface-brand", ...brandTrace, children: appTitle }))), (props.mastheadControls != null || (browser && (browser.editionPicker || hostAppearance === undefined))) && (_jsxs("div", { className: "fs-surface-masthead-controls", children: [props.mastheadControls, browser?.editionPicker, hostAppearance === undefined && browser?.appearancePicker] })), browser && (_jsx("p", { className: "fs-surface-save-notice", role: browser.saveNoticeLive === false ? undefined : "status", children: browser.saveNotice }))] }), props.mastheadPanel] })), _jsxs("div", { className: "fs-surface-shell", children: [_jsx(SurfaceNav, { app: model.app, location: location, routeParams: navigationParams, onNavigate: onNavigate, resolveNavigationHref: props.resolveNavigationHref, label: props.navigationLabel ?? strings("navigationLabel"), menuLabel: props.navigationLabel ?? strings("navigationLabel"), resolveRouteTitle: props.resolveRouteTitle }), _jsx("main", { ref: main, id: "fs-surface-main", tabIndex: -1, className: "fs-surface-main", children: routePlan ? (_jsx(SurfaceRouteView, { plan: routePlan, formSession: formSession, overviewDestination: overviewDestination, bandPreferenceScope: JSON.stringify([bundle.manifest.id, props.viewerPreferenceKey, browser?.previewScope]), formStatus: {
                                 readSummaries: props.readSummaries,
                                 revision: props.filingDraftRevision,
                                 navigate: (href) => browser ? browser.navigate(href) : onNavigate(href),
@@ -855,16 +857,34 @@ export function SurfaceNav({ app, location, routeParams, onNavigate, resolveNavi
         };
     })
         .filter((group) => group.routes.length > 0), [app.groups, activeNavigationScope]);
+    const visibleRoutes = groups.flatMap(group => group.routes);
+    const isOffNav = activeRoute !== undefined && !visibleRoutes.includes(activeRoute);
+    const showOffNavCurrent = isOffNav && highlightedRoute === activeRoute;
+    let owningRoute;
+    if (showOffNavCurrent && activeRoute) {
+        let bestAffinity = 0;
+        for (const candidate of visibleRoutes) {
+            const affinity = hubPathAffinity(candidate.route.path, activeRoute.route.path);
+            if (affinity <= bestAffinity)
+                continue;
+            const { href, refusal } = routeHref(candidate, routeParams ?? {});
+            if (refusal || (resolveNavigationHref && resolveNavigationHref(href) === undefined))
+                continue;
+            owningRoute = candidate;
+            bestAffinity = affinity;
+        }
+    }
     const activeHubKeys = useMemo(() => {
-        if (!highlightedRoute)
+        const target = owningRoute ?? highlightedRoute;
+        if (!target)
             return [];
         for (const group of groups) {
-            const keys = group.tree.ancestorHubKeys.get(highlightedRoute);
+            const keys = group.tree.ancestorHubKeys.get(target);
             if (keys)
                 return keys;
         }
         return [];
-    }, [highlightedRoute, groups]);
+    }, [owningRoute, highlightedRoute, groups]);
     useEffect(() => {
         setMenuOpen(false);
     }, [location]);
@@ -939,19 +959,21 @@ export function SurfaceNav({ app, location, routeParams, onNavigate, resolveNavi
     };
     const renderNode = (node, groupIndex) => {
         const { element, navigationLabel } = renderLink(node.handle);
+        const activeDescendant = showOffNavCurrent && (owningRoute === node.handle || activeHubKeys.includes(node.key))
+            ? 'true' : undefined;
         if (node.children.length === 0) {
-            return (_jsx("li", { className: "fs-surface-nav__item", children: element }, node.key));
+            return (_jsx("li", { className: "fs-surface-nav__item", "data-has-active-child": activeDescendant, children: element }, node.key));
         }
         const expanded = !collapsedHubs.has(node.key);
         const sublistId = `${navId}-hub-${groupIndex}-${node.index}`;
         const showOverviewBadge = node.isFilingHub && !/\boverview\b/i.test(navigationLabel);
-        return (_jsxs("li", { className: "fs-surface-nav__item fs-surface-nav__item--hub", "data-nav-hub": node.handle.routeId, "data-hub-expanded": expanded ? "true" : "false", children: [_jsxs("div", { className: "fs-surface-nav__hub-row", children: [element, _jsxs("button", { type: "button", className: "fs-surface-nav__hub-toggle", "aria-expanded": expanded, "aria-controls": sublistId, "aria-label": `${navigationLabel} pages`, onClick: (event) => {
+        return (_jsxs("li", { className: "fs-surface-nav__item fs-surface-nav__item--hub", "data-nav-hub": node.handle.routeId, "data-has-active-child": activeDescendant, "data-hub-expanded": expanded ? "true" : "false", children: [_jsxs("div", { className: "fs-surface-nav__hub-row", children: [element, _jsxs("button", { type: "button", className: "fs-surface-nav__hub-toggle", "aria-expanded": expanded, "aria-controls": sublistId, "aria-label": `${navigationLabel} pages`, onClick: (event) => {
                                 event.preventDefault();
                                 event.stopPropagation();
                                 toggleHub(node.key);
                             }, children: [_jsx("span", { className: "fs-surface-nav__hub-badge", "aria-hidden": "true", children: showOverviewBadge ? "Overview" : String(node.children.length) }), _jsx("span", { className: "fs-surface-nav__hub-chevron", "aria-hidden": "true" })] })] }), _jsx("ul", { id: sublistId, className: "fs-surface-nav__sublist", hidden: !expanded, children: node.children.map((child) => renderNode(child, groupIndex)) })] }, node.key));
     };
-    return (_jsxs("nav", { className: "fs-surface-nav", "aria-label": label ?? "Pages in this app", "data-navigation-scope": activeNavigationScope, "data-has-hubs": hasAnyHubs ? "true" : "false", "data-menu-open": menuOpen ? "true" : "false", children: [_jsxs("button", { className: "fs-surface-nav__toggle", type: "button", "aria-expanded": menuOpen, onClick: () => setMenuOpen((open) => !open), ...needTraceAttributes(navigationNeedAnchors), children: [_jsxs("span", { className: "fs-surface-nav__toggle-main", children: [_jsx("span", { className: "fs-surface-nav__toggle-chevron", "aria-hidden": "true", children: menuOpen ? "▾" : "▸" }), _jsx("span", { children: menuLabel ?? label ?? "Pages in this app" })] }), activeNavLabel && (_jsx("span", { className: "fs-surface-nav__toggle-current", children: activeNavLabel }))] }), _jsx("div", { className: "fs-surface-nav__content", children: groups.map((group, groupIndex) => (_jsxs("div", { className: "fs-surface-nav__group", children: [showGroupLabels && (_jsx("p", { className: "fs-surface-nav__label", ...needTraceAttributes(group.needAnchors), children: group.label })), _jsx("ul", { className: "fs-surface-nav__list", children: group.tree.roots.map((node) => renderNode(node, groupIndex)) })] }, group.surfaceId))) })] }));
+    return (_jsxs("nav", { className: "fs-surface-nav", "aria-label": label ?? "Pages in this app", "data-navigation-scope": activeNavigationScope, "data-has-hubs": hasAnyHubs ? "true" : "false", "data-menu-open": menuOpen ? "true" : "false", children: [_jsxs("button", { className: "fs-surface-nav__toggle", type: "button", "aria-expanded": menuOpen, onClick: () => setMenuOpen((open) => !open), ...needTraceAttributes(navigationNeedAnchors), children: [_jsxs("span", { className: "fs-surface-nav__toggle-main", children: [_jsx("span", { className: "fs-surface-nav__toggle-chevron", "aria-hidden": "true", children: menuOpen ? "▾" : "▸" }), _jsx("span", { children: menuLabel ?? label ?? "Pages in this app" })] }), activeNavLabel && !(menuOpen && showOffNavCurrent) && (_jsx("span", { className: "fs-surface-nav__toggle-current", children: activeNavLabel }))] }), _jsxs("div", { className: "fs-surface-nav__content", children: [showOffNavCurrent && activeNavLabel && (_jsx("p", { className: "fs-surface-nav__current", "aria-current": "page", children: activeNavLabel })), groups.map((group, groupIndex) => (_jsxs("div", { className: "fs-surface-nav__group", children: [showGroupLabels && (_jsx("p", { className: "fs-surface-nav__label", ...needTraceAttributes(group.needAnchors), children: group.label })), _jsx("ul", { className: "fs-surface-nav__list", children: group.tree.roots.map((node) => renderNode(node, groupIndex)) })] }, group.surfaceId)))] })] }));
 }
 function NotFound({ strings }) {
     return (_jsxs("div", { className: "fs-surface-notfound", "data-probe": "route-not-found", children: [_jsx("h1", { children: strings("notFoundTitle") }), _jsx("p", { children: strings("notFoundBody") })] }));

@@ -1414,6 +1414,14 @@ h6.formspec-heading {
   }
 }
 
+:where(.formspec-container) :is(h1, .formspec-title) {
+  text-wrap: balance;
+}
+
+:where(.formspec-container) :is(button, a, select, input, summary, [role="tab"]) {
+  touch-action: manipulation;
+}
+
 /* @filedesc Shared utility classes for reusable default-skin interaction patterns. */
 
 .formspec-focus-ring:focus-visible {
@@ -2721,6 +2729,14 @@ hr.formspec-divider {
   line-height: 1.6;
 }
 
+.formspec-workspace__content :is(.formspec-text, .formspec-display, .formspec-intro) {
+  max-width: 64ch;
+  margin-block: 0 0.625em;
+  font-size: calc(0.84rem * var(--formspec-size-scale, 1));
+  line-height: 1.42;
+  color: var(--formspec-default-text-muted);
+}
+
 .formspec-validation-summary,
 .formspec-container .formspec-validation-summary {
   padding: 1rem 1.25rem;
@@ -3064,6 +3080,12 @@ hr.formspec-divider {
   transition: var(--formspec-default-transition-fast);
 }
 
+/* Section changes swap both submit colors together to preserve text contrast. */
+.formspec-submit,
+.formspec-workspace__content button[data-action-intent="submit"] {
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
 /* Rhythm under ADR 0064 decision 3 — same token layout.primitives.css used to carry. */
 .formspec-repeat-add,
 .formspec-repeat-remove {
@@ -3244,18 +3266,28 @@ hr.formspec-divider {
 }
 
 /* Action hierarchy: non-submit actions (Save draft, Check every answer, Review) take crisp secondary outline treatment. */
-.formspec-action[data-action-intent]:not([data-action-intent="submit"]) {
+.formspec-action[data-action-intent]:not([data-action-intent="submit"]),
+.formspec-workspace__content[data-defer-submit="true"] button[data-action-intent="submit"] {
   color: var(--formspec-default-text);
   background: color-mix(in srgb, var(--formspec-default-surface) 88%, var(--formspec-default-tint-base));
   border: 1px solid var(--formspec-default-border-input);
   box-shadow: none;
 }
 
-.formspec-action[data-action-intent]:not([data-action-intent="submit"]):hover:not(:disabled):not([aria-disabled="true"]) {
+.formspec-action[data-action-intent]:not([data-action-intent="submit"]):hover:not(:disabled):not([aria-disabled="true"]),
+.formspec-workspace__content[data-defer-submit="true"] button[data-action-intent="submit"]:hover:not(:disabled):not([aria-disabled="true"]) {
   color: var(--formspec-default-text-strong);
   background: var(--formspec-default-surface-soft);
   border-color: var(--formspec-default-border-strong);
   box-shadow: none;
+}
+
+.formspec-workspace__content[data-defer-submit="true"] button[data-action-intent="submit"]:is(:disabled, [aria-disabled="true"]) {
+  color: var(--formspec-default-text-muted);
+  background: var(--formspec-default-surface-subtle);
+  border-color: var(--formspec-default-border);
+  opacity: 1;
+  cursor: not-allowed;
 }
 
 .formspec-action-bar {
@@ -4217,6 +4249,17 @@ hr.formspec-divider {
   color: var(--formspec-default-text);
 }
 
+/* Initial findings keep their messages and severity, with neutral emphasis until interaction. */
+.formspec-workspace[data-findings-initial="true"] .formspec-workspace__section-badge--fix {
+  color: var(--formspec-default-text-strong);
+  border-color: var(--formspec-default-border-strong);
+  background: var(--formspec-default-surface-muted);
+}
+
+.formspec-workspace[data-findings-initial="true"] li[data-severity="error"] {
+  border-inline-start-color: var(--formspec-default-border-strong);
+}
+
 .formspec-workspace__findings li[data-finding-scope="other"] {
   background: var(--formspec-default-surface-subtle);
 }
@@ -4242,6 +4285,11 @@ hr.formspec-divider {
 
 .formspec-workspace__findings li:not(:has(button)) {
   padding: 0.5rem 0.65rem;
+}
+
+.formspec-workspace__findings li > a {
+  display: block;
+  min-height: 1.5rem;
 }
 
 .formspec-workspace__findings li button {
@@ -4677,11 +4725,19 @@ fieldset.formspec-warning-explanation > legend + * {
   padding-inline-start: 1.2rem;
   display: flex;
   flex-direction: column;
-  gap: 0.3rem;
+  gap: 0.25rem;
+  list-style-position: outside;
   font-size: calc(0.875rem * var(--formspec-size-scale, 1));
 }
 
 .formspec-warning-acknowledgement-list a {
+  /* An inline grid aligns the bullet with the first line of a wrapped link. */
+  display: inline-grid;
+  box-sizing: border-box;
+  min-height: 1.5rem;
+  padding-block: 0.25rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
   color: var(--formspec-default-primary);
   text-decoration: underline;
   text-underline-offset: 2px;
@@ -4689,6 +4745,12 @@ fieldset.formspec-warning-explanation > legend + * {
 
 .formspec-warning-acknowledgement-list a:hover {
   color: var(--formspec-default-primary-strong);
+}
+
+.formspec-warning-acknowledgement-list a:focus-visible {
+  outline: 3px solid var(--formspec-default-focus);
+  outline-offset: 2px;
+  border-radius: var(--formspec-default-radius-xs, 2px);
 }
 
 .formspec-warning-acknowledgement-added,

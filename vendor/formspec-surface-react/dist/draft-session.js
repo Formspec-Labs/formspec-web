@@ -61,9 +61,15 @@ export function createDraftSession(storage, browserPort, checkpointPorts) {
         if (!storage.port.loadFiling)
             return { status: 'absent' };
         signal.throwIfAborted();
-        const result = await storage.port.loadFiling(key, version, signal);
-        signal.throwIfAborted();
-        return result;
+        try {
+            const result = await storage.port.loadFiling(key, version, signal);
+            signal.throwIfAborted();
+            return result;
+        }
+        catch {
+            signal.throwIfAborted();
+            return { status: 'unavailable' };
+        }
     }
     function release(entry) {
         if (entry.consumers.size === 0 && entry.opened?.status === 'ready')
@@ -159,7 +165,7 @@ export function createDraftSession(storage, browserPort, checkpointPorts) {
                         if (loaded.status === 'denied' || loaded.status === 'unavailable')
                             return publish({ status: loaded.status });
                         const isMinted = Object.values(definition.subject?.keys ?? {}).some(field => field.minted);
-                        const filedLookup = await loadFilingRecord(key, definition.version, lifetime.signal).catch(() => ({ status: 'absent' }));
+                        const filedLookup = await loadFilingRecord(key, definition.version, lifetime.signal);
                         const afterFilingEpoch = commitEpoch.get(id) ?? 0;
                         if (afterFilingEpoch !== epoch) {
                             epoch = afterFilingEpoch;
@@ -169,6 +175,9 @@ export function createDraftSession(storage, browserPort, checkpointPorts) {
                         const filedResponse = loadedFiling ? parseJsonExact(loadedFiling.responseJson) : undefined;
                         const filingObservation = loadedFiling?.observation;
                         if (loaded.status === 'absent') {
+                            if (filedLookup.status === 'denied' || filedLookup.status === 'unavailable') {
+                                return publish({ status: filedLookup.status });
+                            }
                             if (filedResponse && filingObservation) {
                                 const terminalStatus = filingObservation.status === 'filed'
                                     || filingObservation.status === 'accepted'
@@ -400,8 +409,8 @@ export function createDraftSession(storage, browserPort, checkpointPorts) {
             }
         },
         async readFiling(definition, subject, options) {
+            const signal = options?.signal ? AbortSignal.any([lifetime.signal, options.signal]) : lifetime.signal;
             try {
-                const signal = options?.signal ? AbortSignal.any([lifetime.signal, options.signal]) : lifetime.signal;
                 signal.throwIfAborted();
                 const key = { scope: storage.scope, definitionUrl: definition.url, subject: await deriveDraftSubject(subject) };
                 const result = await loadFilingRecord(key, definition.version, signal);
@@ -417,6 +426,7 @@ export function createDraftSession(storage, browserPort, checkpointPorts) {
                 };
             }
             catch {
+                signal.throwIfAborted();
                 return { status: 'unavailable' };
             }
         },

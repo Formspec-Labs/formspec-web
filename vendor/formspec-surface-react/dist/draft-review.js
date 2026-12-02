@@ -34,7 +34,7 @@ export async function loadDraftReviewInputs(plan, { session, site, signal, local
         revision = draft.revision;
         key = draft.key;
         pins = draft.pins;
-        const relatedFiling = await session.readFiling(definition, subject, { signal }).catch(() => ({ status: 'absent' }));
+        const relatedFiling = await session.readFiling(definition, subject, { signal });
         if (relatedFiling.status === 'loaded') {
             filing = relatedFiling.observation;
         }
@@ -42,7 +42,7 @@ export async function loadDraftReviewInputs(plan, { session, site, signal, local
     else if (draft.status === 'absent' || draft.status === 'initialized') {
         const filed = await session.readFiling(definition, subject, { signal });
         if (filed.status !== 'loaded')
-            return unavailable(draft.status);
+            return unavailable(filed.status);
         response = filed.response;
         revision = filed.observation.responseHash || filed.response.id || '';
         key = filed.key;
