@@ -1,12 +1,19 @@
+import { invokeResponseActionAsync, resolveResponseAction } from '@formspec-org/engine';
 import {
+  createBundleComponentResolver,
+  createSessionBoundaryDataSourceAuthorizer,
+  filingAction,
   responseSourceLoader,
   type DataSourceLoader,
   type DraftKey,
   type DraftRecord,
   type DraftStartInput,
   type DraftStartResult,
+  type ResolvedBundle,
+  type StatusReader,
 } from '@formspec-org/surface';
-import type { SurfaceHostAdapters } from '@formspec-org/surface-react';
+import type { DraftActionInvoker } from '@formspec-org/surface-react';
+import { starterWidgetModule, type SurfaceHostAdapters } from '@formspec-org/surface-react';
 import type {
   DefinitionResponseSelectionRequest,
   FormDefinition,
@@ -22,6 +29,8 @@ import {
 import { HttpGrantedSpacesAdapter } from '../adapters/http/granted-spaces.ts';
 import { defaultFormIdResolver, type FormIdResolver } from '../adapters/http/form-id.ts';
 import { HttpClient, type FetchLike } from '../adapters/http/http-client.ts';
+import { createWosReviewDispositionStatusReader } from '../adapters/http/wos-review-dispositions.ts';
+import { createSurfaceDataSourcePayloadValidator } from '../adapters/schema/index.ts';
 import type { GrantedSpace, GrantedSpacesPort } from '../ports/granted-spaces.ts';
 import {
   createGrantedSpacesHostBinding,
@@ -51,6 +60,16 @@ export interface HostedSurfaceRuntimeConfig {
   readonly baseDataSourceLoader?: DataSourceLoader;
   /** Whether `readSummaries` requests filing/disposition joins (default `true`). */
   readonly includeFilings?: boolean;
+  /** Optional resolved Surface bundle supplying definition, widget, component, authorizer, and schema validation defaults. */
+  readonly bundle?: ResolvedBundle;
+  /** Optional WOS base URL for byte-hash-verified review disposition enrichment in `readSummaries`. */
+  readonly wosBaseUrl?: string;
+  /** Optional WOS bearer credential provider (defaults to `accessToken`). */
+  readonly wosAccessToken?:
+    | string
+    | ((scope?: string) => Promise<string | undefined> | string | undefined);
+  /** Optional HTTP transport for WOS calls (defaults to `fetchImpl`). */
+  readonly wosFetchImpl?: FetchLike;
 }
 
 export interface DefinitionInstanceResolutionBundle {
@@ -177,6 +196,7 @@ export function createHostedSurfaceRuntime(
       formIdResolver,
     });
 
+  const filingStatusReader: StatusReader = (queries, input) => readSummaries(queries, input);
   const draftPort = new HttpDraftPort({
     baseUrl: config.baseUrl,
     ...(effectiveScopeKeys ? { scopeKeys: effectiveScopeKeys } : {}),
@@ -199,6 +219,7 @@ export function createHostedSurfaceRuntime(
       : {}),
     ...(config.fetchImpl ? { fetchImpl: config.fetchImpl } : {}),
     ...(config.includeFilings !== undefined ? { includeFilings: config.includeFilings } : {}),
+    ...(config.wosBaseUrl?.trim() && { statusReader: filingStatusReader }),
   });
 
   const responseSelector = new HttpResponseSelector({
@@ -222,6 +243,9 @@ export function createHostedSurfaceRuntime(
     return { status: 'unavailable', reason: 'Data source unavailable' };
   };
 
+  const bundle = config.bundle;
+  const effectiveDefinitions = config.definitions ?? bundle?.definitions;
+
   // SurfaceRoute sets previewScope to undefined when readSummaries is supplied directly;
   // default unset previewScope back to config.scope while keeping explicit mismatch enforcement.
   const scopedReadSummaries: typeof draftPort.readSummaries = (queries, input) =>
@@ -230,16 +254,73 @@ export function createHostedSurfaceRuntime(
       previewScope: input.previewScope ?? config.scope,
     });
 
+  const wosBaseUrl = config.wosBaseUrl?.trim();
+  const readSummaries = wosBaseUrl
+    ? createWosReviewDispositionStatusReader({
+        baseReadSummaries: scopedReadSummaries,
+        wosBaseUrl,
+        ...(resolvedScopeKey !== undefined ? { scopeKey: resolvedScopeKey } : {}),
+        ...(effectiveScopeKeys ? { scopeKeys: effectiveScopeKeys } : {}),
+        ...(config.wosAccessToken !== undefined || config.accessToken !== undefined
+          ? { accessToken: config.wosAccessToken ?? config.accessToken }
+          : {}),
+        ...(config.wosFetchImpl !== undefined || config.fetchImpl !== undefined
+          ? { fetchImpl: config.wosFetchImpl ?? config.fetchImpl }
+          : {}),
+      })
+    : scopedReadSummaries;
+
+  const definitionActionInvoker: DraftActionInvoker = async ({
+    document, actionRef, ports, nodeId, invocationContext, draftFence,
+  }) => {
+    const { action } = resolveResponseAction(document, actionRef, nodeId);
+    if (filingAction(document, action) !== 'submit') {
+      return invokeResponseActionAsync(document, actionRef, ports, nodeId, invocationContext);
+    }
+    const invocation = await invokeResponseActionAsync(document, actionRef, {
+      ...ports,
+      dispatchHostEvent: () => {},
+      dispatchEffect: effect => ({ type: effect.type, status: 'succeeded' }),
+    }, nodeId, invocationContext);
+    if (invocation.status !== 'completed') return invocation;
+    if (!draftFence || !invocation.detail?.response) {
+      return { ...invocation, status: 'failed', failureReason: 'Hosted submission requires a saved draft revision.' };
+    }
+    const result = await draftPort.submitDraft(draftFence, invocation.detail.response);
+    if ('failureReason' in result) {
+      return { ...invocation, status: 'failed', failureReason: result.failureReason };
+    }
+    return { ...invocation, detail: { ...invocation.detail, ...result } };
+  };
+
+  const widgetModuleIds = bundle
+    ? [...new Set(bundle.manifest.modules?.map((module) => module.id) ?? [])]
+    : [];
+  const resolveDefinitionComponent = bundle ? createBundleComponentResolver(bundle) : undefined;
+  const authorizeDataSource = bundle
+    ? createSessionBoundaryDataSourceAuthorizer(bundle)
+    : undefined;
+  const validateDataSourcePayload = bundle
+    ? createSurfaceDataSourcePayloadValidator()
+    : undefined;
+
   const adapters: SurfaceHostAdapters = {
     draftStorage: {
       scope: config.scope,
       port: draftPort,
-      ...(config.definitions ? { definitions: config.definitions } : {}),
+      ...(effectiveDefinitions ? { definitions: effectiveDefinitions } : {}),
       ...(config.author ? { author: config.author } : {}),
     },
     responses: responseSelector,
-    readSummaries: scopedReadSummaries,
+    readSummaries,
+    definitionActionInvoker,
     dataSourceLoader,
+    ...(widgetModuleIds.length > 0
+      ? { widgetModules: widgetModuleIds.map((id) => starterWidgetModule(id)) }
+      : {}),
+    ...(resolveDefinitionComponent ? { resolveDefinitionComponent } : {}),
+    ...(authorizeDataSource ? { authorizeDataSource } : {}),
+    ...(validateDataSourcePayload ? { validateDataSourcePayload } : {}),
   };
 
   return {
@@ -414,6 +495,10 @@ export function createMultiSpaceHostedSurfaceRuntime(
       ...(config.author ? { author: config.author } : {}),
       ...(config.baseDataSourceLoader ? { baseDataSourceLoader: config.baseDataSourceLoader } : {}),
       ...(config.includeFilings !== undefined ? { includeFilings: config.includeFilings } : {}),
+      ...(config.bundle ? { bundle: config.bundle } : {}),
+      ...(config.wosBaseUrl ? { wosBaseUrl: config.wosBaseUrl } : {}),
+      ...(config.wosAccessToken !== undefined ? { wosAccessToken: config.wosAccessToken } : {}),
+      ...(config.wosFetchImpl ? { wosFetchImpl: config.wosFetchImpl } : {}),
     });
     runtimesByScope.set(space.scopeId, runtime);
     return runtime;

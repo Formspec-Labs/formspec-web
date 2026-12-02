@@ -3,6 +3,8 @@
  * `@formspec-org/types` `ResponseSelector` backed directly by `formspec-server` endpoints.
  */
 import { parseJsonExact } from '@formspec-org/integrity-canonical';
+import { deepEqual } from '@formspec-org/engine';
+import type { SurfaceDraftFence } from '@formspec-org/surface-react';
 import type {
   DraftKey,
   DraftLoadResult,
@@ -15,6 +17,8 @@ import type {
   DraftStartInput,
   DraftStartResult,
   FormStatusDraftObservation,
+  FilingLoadResult,
+  StatusReader,
   FormStatusQuery,
   FormSubjectMatch,
   FilingObservation,
@@ -25,6 +29,7 @@ import { canonicalDraftProgress } from '@formspec-org/surface';
 import type {
   Author,
   Explanation,
+  FormResponse,
   GroupedAcknowledgement,
   InstanceExplanation,
   ResponseSelectionDelivery,
@@ -34,6 +39,7 @@ import type {
   Sha256Digest,
 } from '@formspec-org/types';
 import { IDEMPOTENCY_KEY_HEADER } from '../../shared/idempotency-key.ts';
+import { generateIdempotencyKey } from '../../shared/idempotency-key.ts';
 import { isRecord } from '../../shared/is-record.ts';
 import { isProblemJson, type ProblemJson } from '../../shared/problem-json.ts';
 import { parseScopeKey, scopeKeyHeaders, type ScopeKey } from '../../shared/scope-key.ts';
@@ -70,6 +76,8 @@ export interface HttpDraftPortConfig {
   readonly fetchImpl?: FetchLike;
   /** Whether `readSummaries` requests live filing/WOS disposition joins (default `true`). */
   readonly includeFilings?: boolean;
+  /** Optional enriched status reader used to find the exact filed record. */
+  readonly statusReader?: StatusReader;
 }
 
 /** Explicit ADR 0175 authorized Definition version-mismatch re-pin request. */
@@ -200,6 +208,20 @@ function parseRevision(revision: string): { draftId: string; draftVersion: numbe
   const draftVersion = Number(versionText);
   if (!Number.isSafeInteger(draftVersion) || draftVersion < 1) return undefined;
   return { draftId, draftVersion };
+}
+
+/** Submit can omit hidden fields. Every answer it retains must match the saved draft. */
+function matchesSavedAnswers(candidate: unknown, saved: unknown): boolean {
+  const isRawJson = 'isRawJSON' in JSON && typeof JSON.isRawJSON === 'function' ? JSON.isRawJSON : undefined;
+  if (Array.isArray(candidate)) {
+    return Array.isArray(saved) && candidate.length === saved.length
+      && candidate.every((answer, index) => matchesSavedAnswers(answer, saved[index]));
+  }
+  if (isRecord(candidate) && isRecord(saved) && !isRawJson?.(candidate) && !isRawJson?.(saved)) {
+    return Object.entries(candidate).every(([key, answer]) =>
+      Object.hasOwn(saved, key) && matchesSavedAnswers(answer, saved[key]));
+  }
+  return deepEqual(candidate, saved);
 }
 
 function newIdempotencyKey(prefix: string): string {
@@ -702,6 +724,7 @@ export class HttpDraftPort implements DraftPort {
   private readonly accessToken?: HttpDraftPortConfig['accessToken'];
   private readonly fetchImpl: FetchLike;
   private readonly includeFilings: boolean;
+  private readonly statusReader?: StatusReader;
 
   constructor(config: HttpDraftPortConfig) {
     if (!config.baseUrl.trim()) {
@@ -716,6 +739,7 @@ export class HttpDraftPort implements DraftPort {
     this.accessToken = config.accessToken;
     this.fetchImpl = config.fetchImpl ?? defaultFetch();
     this.includeFilings = config.includeFilings ?? true;
+    this.statusReader = config.statusReader;
   }
 
   private isScopePermitted(scope: string): boolean {
@@ -1122,6 +1146,121 @@ export class HttpDraftPort implements DraftPort {
       }
       return { status: 'unavailable' };
     } catch {
+      return { status: 'unavailable' };
+    }
+  }
+
+  async submitDraft(
+    fence: Readonly<SurfaceDraftFence>,
+    candidate: FormResponse,
+  ): Promise<{ response: FormResponse; filing: { receiptRef: string; responseHash?: string } } | { failureReason: string }> {
+    const revision = parseRevision(fence.revision);
+    if (!revision?.draftId.trim()) {
+      return { failureReason: 'Hosted submission requires a persisted draft identifier.' };
+    }
+
+    try {
+      const saved = parseJsonExact(fence.responseJson);
+      if (!isRecord(saved) || saved.$formspecResponse !== '1.0' || candidate.$formspecResponse !== '1.0'
+        || saved.definitionUrl !== fence.key.definitionUrl || candidate.definitionUrl !== saved.definitionUrl
+        || saved.definitionVersion !== fence.definitionVersion || candidate.definitionVersion !== saved.definitionVersion
+        || typeof saved.authored !== 'string'
+        || (saved.id !== undefined && (typeof saved.id !== 'string' || !saved.id.trim()))
+        || (saved.id !== undefined && candidate.id !== undefined && candidate.id !== saved.id)
+        || !deepEqual(saved.subject, candidate.subject)
+        || !isRecord(saved.data) || !isRecord(candidate.data)
+        || !matchesSavedAnswers(candidate.data, saved.data)
+        || candidate.status !== 'completed') {
+        return { failureReason: 'The submission does not match the saved draft revision.' };
+      }
+
+      // The server verifies that omitted answers are hidden and checks the expected revision atomically.
+      // For a signed draft, preserve the complete signed Response exactly as the server saved it.
+      const signed = Array.isArray(saved.authoredSignatures) && saved.authoredSignatures.length > 0;
+      if (signed && (saved.status !== 'completed' || !deepEqual(candidate.data, saved.data))) {
+        return { failureReason: 'The submission does not match the signed draft revision.' };
+      }
+      const response: FormResponse = signed
+        ? {
+            ...saved, $formspecResponse: '1.0', status: 'completed', data: saved.data, authored: saved.authored,
+            definitionUrl: candidate.definitionUrl, definitionVersion: candidate.definitionVersion,
+          }
+        : { ...candidate, ...(saved.id !== undefined && { id: saved.id }) };
+      const responseJson = signed ? fence.responseJson : JSON.stringify(response);
+      const dataJson = extractJsonObjectMember(responseJson, 'data');
+      if (dataJson === undefined) return { failureReason: 'The submission has no response data.' };
+      const res = await this.sendRaw(fence.key.scope, 'POST', `/drafts/${encodeURIComponent(revision.draftId)}/submit`, {
+        idempotencyKey: generateIdempotencyKey(),
+        rawBody: `{"expected_draft_version":${revision.draftVersion},"response_data":${dataJson},"canonical_response":${responseJson},"signing_requested":${signed}}`,
+      });
+      if (res.status < 200 || res.status >= 300) {
+        return { failureReason: `Hosted submission was refused (HTTP ${res.status}).` };
+      }
+      if (!isRecord(res.parsed) || res.parsed.status === 'rejected'
+        || typeof res.parsed.response_id !== 'string' || !res.parsed.response_id.trim()) {
+        return { failureReason: 'Hosted submission did not return a durable response identifier.' };
+      }
+      const receiptRef = (typeof res.parsed.receipt_id === 'string' && res.parsed.receipt_id.trim())
+        || res.parsed.response_id.trim();
+      const responseHash = typeof res.parsed.response_hash === 'string' ? res.parsed.response_hash.trim() : '';
+      return { response, filing: { receiptRef, ...(responseHash && { responseHash }) } };
+    } catch {
+      return { failureReason: 'Hosted submission could not be recorded. Please try again.' };
+    }
+  }
+
+  async loadFiling(key: DraftKey, definitionVersion: string, signal = new AbortController().signal): Promise<FilingLoadResult> {
+    signal.throwIfAborted();
+    const scope = this.effectiveScope(key.scope);
+    if (!this.isScopePermitted(scope)) return { status: 'denied' };
+    try {
+      const readSummaries = this.statusReader ?? this.readSummaries;
+      const summaries = await readSummaries([{
+        key: 'filing',
+        definitionUrl: key.definitionUrl,
+        definitionVersion,
+        ...(key.subject && { subject: key.subject }),
+        sections: [],
+      }], { previewScope: scope, signal });
+      signal.throwIfAborted();
+      const observation = summaries.get('filing')?.filing;
+      if (!observation || observation.status === 'none') return { status: 'absent' };
+      if (observation.status === 'denied' || observation.status === 'unavailable') {
+        return { status: observation.status };
+      }
+      if (!('receiptRef' in observation)) return { status: 'unavailable' };
+      const { receiptRef, responseHash } = observation;
+      if (typeof receiptRef !== 'string' || !receiptRef.trim()
+        || typeof responseHash !== 'string' || !responseHash.trim()) return { status: 'unavailable' };
+
+      const res = await this.sendRaw(scope, 'POST', '/responses/exact-read', {
+        rawBody: JSON.stringify({
+          responseId: receiptRef,
+          responseHash,
+          expectedDefinitionUrl: key.definitionUrl,
+          expectedDefinitionVersion: definitionVersion,
+        }),
+        signal,
+      });
+      if (res.status === 401 || res.status === 403) return { status: 'denied' };
+      if (res.status !== 200 || !isRecord(res.parsed)) return { status: 'unavailable' };
+      const record = res.parsed;
+      const response = record.canonicalResponse ?? record.canonical_response;
+      if (record.responseId !== receiptRef || record.responseHash !== responseHash
+        || record.definitionVersion !== definitionVersion || !isRecord(response)
+        || response.$formspecResponse !== '1.0' || response.definitionUrl !== key.definitionUrl
+        || response.definitionVersion !== definitionVersion || !isRecord(response.data)) {
+        return { status: 'unavailable' };
+      }
+      return {
+        status: 'loaded',
+        filing: { responseJson: JSON.stringify(response), definitionVersion, observation },
+      };
+    } catch (error) {
+      signal.throwIfAborted();
+      if (error instanceof HttpAdapterError && (error.status === 401 || error.status === 403)) {
+        return { status: 'denied' };
+      }
       return { status: 'unavailable' };
     }
   }
