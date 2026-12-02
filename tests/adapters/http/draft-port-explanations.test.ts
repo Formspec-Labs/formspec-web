@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DraftSaveInput } from '@formspec-org/surface';
 import { HttpDraftPort } from '../../../src/adapters/http/draft-port.ts';
+import { HttpAdapterError } from '../../../src/adapters/http/http-client.ts';
 import { parseScopeKey } from '../../../src/shared/scope-key.ts';
 import { jsonResponse, recordingFetch } from './test-fetch.ts';
 
@@ -139,5 +140,57 @@ describe('HttpDraftPort explanations serialization & return stamps', () => {
       (clearPatchReq?.body as { canonical_response: Record<string, unknown> }).canonical_response.explanations,
     ).toBeUndefined();
     expect(clearPatchReq?.bodyText).toContain(`"declaredAmount":${EXACT_DEC}`);
+  });
+
+  it('rejects malformed, non-object, or data-missing responseJson before dispatching any HTTP requests', async () => {
+    const sampleExplanation: NonNullable<DraftSaveInput['explanations']>[number] = {
+      shapeId: 'highAllocation',
+      path: 'declaredAmount',
+      basis: 'sha256:1111111111111111111111111111111111111111111111111111111111111111',
+      text: 'Approved multi-year allocation.',
+    };
+    const invalidCases = [
+      '{"data":{"a":1},}',
+      '{"data":{"a":1}',
+      '{"data":{"a":1}} trailing',
+      '[]',
+      'null',
+      '123',
+      '"str"',
+      '{"id":"r1"}',
+    ];
+
+    for (const badResponseJson of invalidCases) {
+      for (const explanations of [undefined, [], [sampleExplanation]] as const) {
+        const { fetch, requests } = recordingFetch(() => {
+          throw new Error('HTTP request must not be dispatched for invalid responseJson');
+        });
+        let resolveFormCalls = 0;
+        const port = new HttpDraftPort({
+          baseUrl: 'https://source.example.test',
+          scopeKeys: { main: SCOPE_KEY },
+          fetchImpl: fetch,
+          resolveForm: async () => {
+            resolveFormCalls += 1;
+            return { formId: 'form-exp', formVersionId: 'fv-1' };
+          },
+        });
+
+        await expect(
+          port.save({
+            key: { scope: 'main', definitionUrl: DEF_URL },
+            definitionVersion: '1.0.0',
+            snapshotJson: '{}',
+            responseJson: badResponseJson,
+            ...(explanations !== undefined ? { explanations } : {}),
+            summary: null,
+            expectedRevision: null,
+          }),
+        ).rejects.toBeInstanceOf(HttpAdapterError);
+
+        expect(requests).toHaveLength(0);
+        expect(resolveFormCalls).toBe(0);
+      }
+    }
   });
 });

@@ -315,24 +315,10 @@ function buildRespondentBundle(def: FormDefinition): BundleExport {
   } as unknown as BundleExport;
 }
 
-function loadNormalizedReviewerBundle(): BundleExport {
-  const raw = JSON.parse(
+function loadReviewerBundle(): BundleExport {
+  return JSON.parse(
     fs.readFileSync(path.join(CSBG_FIXTURE_DIR, 'reviewer.surface.bundle.json'), 'utf8'),
-  ) as { documents: Record<string, Record<string, unknown>> };
-  const catalog = raw.documents[
-    'urn:formspec:example:csbg:federal-review-app:data-sources:reviewer'
-  ] as {
-    sources?: Array<{
-      id?: string;
-      schema?: { properties?: { responseHash?: { pattern?: string } } };
-    }>;
-  };
-  const presSource = catalog?.sources?.find((s) => s.id === 'host:exact-filed-presentation');
-  if (presSource?.schema?.properties?.responseHash) {
-    // Normalize sha256: prefix expectation in fixture schema to match canonical AcceptedResponseReview hex-64 contract.
-    presSource.schema.properties.responseHash.pattern = '^[a-f0-9]{64}$';
-  }
-  return raw as unknown as BundleExport;
+  ) as BundleExport;
 }
 
 async function openConvergedPage(
@@ -429,7 +415,7 @@ test.describe('Converged Live Backend + Chromium Multi-Actor Journey', () => {
     expect(filingDefinition?.url).toBeTruthy();
 
     respondentBundle = buildRespondentBundle(filingDefinition);
-    reviewerBundle = loadNormalizedReviewerBundle();
+    reviewerBundle = loadReviewerBundle();
   });
 
   test.afterAll(async () => {
@@ -722,14 +708,14 @@ test.describe('Converged Live Backend + Chromium Multi-Actor Journey', () => {
     await respPage.getByRole('button', { name: 'Sign filing' }).click();
     await expect.poll(() => signReplies.length, { timeout: 10_000 }).toBeGreaterThan(signCountBeforeResign);
     expect(signReplies.at(-1)?.status).toBe(200);
-    await expect(respPage.locator('.fs-surface-action-banner--submitted')).toBeVisible({
-      timeout: 10_000,
-    });
 
     const submitCountBeforeOk = submitReplies.length;
     await respPage.getByRole('button', { name: 'Submit filing' }).click();
     await expect.poll(() => submitReplies.length, { timeout: 10_000 }).toBeGreaterThan(submitCountBeforeOk);
     expect(submitReplies.at(-1)?.status).toBe(200);
+    await expect(respPage.locator('.fs-surface-action-banner--submitted')).toBeVisible({
+      timeout: 10_000,
+    });
     await expect.poll(() => receiptReplies.length, { timeout: 10_000 }).toBeGreaterThan(0);
 
     const submitPayload = submitReplies.at(-1)!.body as {
@@ -899,13 +885,13 @@ test.describe('Converged Live Backend + Chromium Multi-Actor Journey', () => {
     await revRespPage.getByRole('button', { name: 'Sign filing' }).click();
     await expect.poll(() => signReplies2.length, { timeout: 10_000 }).toBeGreaterThan(0);
     expect(signReplies2.at(-1)?.status).toBe(200);
-    await expect(revRespPage.locator('.fs-surface-action-banner--submitted')).toBeVisible({
-      timeout: 10_000,
-    });
 
     await revRespPage.getByRole('button', { name: 'Submit filing' }).click();
     await expect.poll(() => submitReplies2.length, { timeout: 10_000 }).toBeGreaterThan(0);
     expect(submitReplies2.at(-1)?.status).toBe(200);
+    await expect(revRespPage.locator('.fs-surface-action-banner--submitted')).toBeVisible({
+      timeout: 10_000,
+    });
 
     const submitPayload2 = submitReplies2.at(-1)!.body as {
       response_id: string;

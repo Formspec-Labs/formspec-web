@@ -110,8 +110,13 @@ async function readErrorMessage(response: Response): Promise<string> {
   return text || `HTTP ${response.status}`;
 }
 
-function buildPresentationFields(definition: FormDefinition): Record<string, { label: string; options?: Record<string, string> }> {
-  const fields: Record<string, { label: string; options?: Record<string, string> }> = {};
+function buildPresentationFields(
+  definition: FormDefinition,
+): Record<string, { label: string; options?: Array<{ value: string; label: string }> }> {
+  const fields: Record<
+    string,
+    { label: string; options?: Array<{ value: string; label: string }> }
+  > = {};
   const visit = (items: readonly unknown[] | undefined, prefix: string): void => {
     if (!items) return;
     for (const raw of items) {
@@ -121,18 +126,25 @@ function buildPresentationFields(definition: FormDefinition): Record<string, { l
       if (!key) continue;
       const path = prefix ? `${prefix}.${key}` : key;
       const label = typeof item.label === 'string' ? item.label : key;
-      const entry: { label: string; options?: Record<string, string> } = { label };
+      const entry: { label: string; options?: Array<{ value: string; label: string }> } = {
+        label,
+      };
       if (Array.isArray(item.options)) {
-        const opts: Record<string, string> = {};
+        const opts: Array<{ value: string; label: string }> = [];
         for (const opt of item.options) {
           if (opt && typeof opt === 'object') {
             const rec = opt as Record<string, unknown>;
-            if (typeof rec.value === 'string' && typeof rec.label === 'string') {
-              opts[rec.value] = rec.label;
+            if (
+              typeof rec.value === 'string' &&
+              rec.value.length > 0 &&
+              typeof rec.label === 'string' &&
+              rec.label.length > 0
+            ) {
+              opts.push({ value: rec.value, label: rec.label });
             }
           }
         }
-        if (Object.keys(opts).length > 0) entry.options = opts;
+        if (opts.length > 0) entry.options = opts;
       }
       fields[path] = entry;
       if (Array.isArray(item.children)) {

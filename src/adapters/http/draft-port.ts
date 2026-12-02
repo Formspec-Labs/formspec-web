@@ -514,38 +514,70 @@ export function extractJsonObjectMember(jsonText: string, memberName: string): s
   return undefined;
 }
 
+function assertJsonObjectText(jsonText: string): void {
+  let parsedRoot: unknown;
+  try {
+    parsedRoot = JSON.parse(jsonText);
+  } catch {
+    throw new HttpAdapterError('Draft response JSON must be valid JSON', 400);
+  }
+  if (!isRecord(parsedRoot)) {
+    throw new HttpAdapterError('Draft response JSON must be a JSON object', 400);
+  }
+}
+
 function replaceJsonObjectMember(
   jsonText: string,
   memberName: string,
   valueJson: string | undefined,
 ): string {
+  assertJsonObjectText(jsonText);
   const len = jsonText.length;
   let pos = skipWhitespace(jsonText, 0);
-  if (pos >= len || jsonText[pos] !== '{') return jsonText;
+  if (pos >= len || jsonText[pos] !== '{') {
+    throw new HttpAdapterError('Malformed draft response JSON object', 400);
+  }
   pos = skipWhitespace(jsonText, pos + 1);
   const parts: string[] = [];
   if (pos < len && jsonText[pos] !== '}') {
     while (pos < len) {
-      if (jsonText[pos] !== '"') return jsonText;
+      if (jsonText[pos] !== '"') {
+        throw new HttpAdapterError('Malformed draft response JSON object', 400);
+      }
       const keyEnd = scanJsonString(jsonText, pos);
-      if (keyEnd < 0) return jsonText;
+      if (keyEnd < 0) {
+        throw new HttpAdapterError('Malformed draft response JSON object', 400);
+      }
       const keyRaw = jsonText.slice(pos, keyEnd);
       const parsedKey: unknown = JSON.parse(keyRaw);
-      if (typeof parsedKey !== 'string') return jsonText;
+      if (typeof parsedKey !== 'string') {
+        throw new HttpAdapterError('Malformed draft response JSON object', 400);
+      }
       pos = skipWhitespace(jsonText, keyEnd);
-      if (pos >= len || jsonText[pos] !== ':') return jsonText;
+      if (pos >= len || jsonText[pos] !== ':') {
+        throw new HttpAdapterError('Malformed draft response JSON object', 400);
+      }
       const valStart = skipWhitespace(jsonText, pos + 1);
       const valEnd = scanJsonValue(jsonText, valStart);
-      if (valEnd < 0) return jsonText;
+      if (valEnd < 0) {
+        throw new HttpAdapterError('Malformed draft response JSON object', 400);
+      }
       if (parsedKey !== memberName) {
         parts.push(`${keyRaw}:${jsonText.slice(valStart, valEnd)}`);
       }
       pos = skipWhitespace(jsonText, valEnd);
-      if (pos >= len) return jsonText;
+      if (pos >= len) {
+        throw new HttpAdapterError('Malformed draft response JSON object', 400);
+      }
       if (jsonText[pos] === '}') break;
-      if (jsonText[pos] !== ',') return jsonText;
+      if (jsonText[pos] !== ',') {
+        throw new HttpAdapterError('Malformed draft response JSON object', 400);
+      }
       pos = skipWhitespace(jsonText, pos + 1);
     }
+  }
+  if (pos >= len || jsonText[pos] !== '}' || skipWhitespace(jsonText, pos + 1) !== len) {
+    throw new HttpAdapterError('Malformed draft response JSON object', 400);
   }
   if (valueJson !== undefined) {
     parts.push(`${JSON.stringify(memberName)}:${valueJson}`);
@@ -1142,6 +1174,21 @@ export class HttpDraftPort implements DraftPort {
 
   async save(input: DraftSaveInput): Promise<DraftSaveResult> {
     if (!this.isScopePermitted(input.key.scope)) return { status: 'denied' };
+    let responseJson: string;
+    if (input.explanations !== undefined) {
+      responseJson = replaceJsonObjectMember(
+        input.responseJson,
+        'explanations',
+        input.explanations.length > 0 ? JSON.stringify(input.explanations) : undefined,
+      );
+    } else {
+      assertJsonObjectText(input.responseJson);
+      responseJson = input.responseJson;
+    }
+    const dataSlice = extractJsonObjectMember(responseJson, 'data');
+    if (!dataSlice) {
+      throw new HttpAdapterError('Draft response JSON is missing data object', 400);
+    }
     try {
       let draftId: string;
       let expectedDraftVersion: number;
@@ -1192,17 +1239,6 @@ export class HttpDraftPort implements DraftPort {
         draftId = parsed.draftId;
         expectedDraftVersion = parsed.draftVersion;
       }
-
-      const responseJson =
-        input.explanations !== undefined
-          ? replaceJsonObjectMember(
-              input.responseJson,
-              'explanations',
-              input.explanations.length > 0 ? JSON.stringify(input.explanations) : undefined,
-            )
-          : input.responseJson;
-      const dataSlice = extractJsonObjectMember(responseJson, 'data');
-      if (!dataSlice) return { status: 'unavailable' };
 
       const patchRes = await this.saveDraftRevisionRaw({
         scope: input.key.scope,
