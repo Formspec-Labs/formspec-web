@@ -158,6 +158,10 @@ describe('HttpDraftPort explanations serialization & return stamps', () => {
       '123',
       '"str"',
       '{"id":"r1"}',
+      '{"data":null}',
+      '{"data":[1,2]}',
+      '{"data":"oops"}',
+      '{"data":42}',
     ];
 
     for (const badResponseJson of invalidCases) {

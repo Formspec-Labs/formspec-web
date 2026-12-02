@@ -524,6 +524,9 @@ function assertJsonObjectText(jsonText: string): void {
   if (!isRecord(parsedRoot)) {
     throw new HttpAdapterError('Draft response JSON must be a JSON object', 400);
   }
+  if (!isRecord(parsedRoot.data)) {
+    throw new HttpAdapterError('Draft response JSON is missing data object', 400);
+  }
 }
 
 function replaceJsonObjectMember(
@@ -922,7 +925,7 @@ export class HttpDraftPort implements DraftPort {
       throw new HttpAdapterError('Expected draft version must be a positive safe integer', 400);
     }
     const dataSlice = input.draftStateJson ?? extractJsonObjectMember(input.responseJson, 'data');
-    if (!dataSlice) {
+    if (!dataSlice || !dataSlice.trimStart().startsWith('{')) {
       throw new HttpAdapterError('Draft response JSON is missing data object', 400);
     }
     const parts: string[] = [
@@ -1186,7 +1189,7 @@ export class HttpDraftPort implements DraftPort {
       responseJson = input.responseJson;
     }
     const dataSlice = extractJsonObjectMember(responseJson, 'data');
-    if (!dataSlice) {
+    if (!dataSlice || !dataSlice.trimStart().startsWith('{')) {
       throw new HttpAdapterError('Draft response JSON is missing data object', 400);
     }
     try {
