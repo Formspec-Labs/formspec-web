@@ -1,4 +1,11 @@
 export { createOidcIdentityBinding, createConfiguredBrowserAuthSession, type IdentityBinding } from './oidc.ts';
+export {
+  createRetirableWorkspaceFetch,
+  readSavedSurfaceAppearance,
+  useHostedOidcSession,
+  type HostedOidcSessionState,
+  type UseHostedOidcSessionOptions,
+} from './hosted-workspace-session.ts';
 export { createDefaultComposition, buildRealIdentityProvider, type DefaultCompositionOptions } from './default.ts';
 export {
   createRouteNarrowedComposition,
