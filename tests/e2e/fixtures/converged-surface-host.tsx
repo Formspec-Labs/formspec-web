@@ -205,10 +205,6 @@ function ConvergedHostApp({ config }: { readonly config: ConvergedHostConfig }) 
           ...(config.actorName ? { name: config.actorName } : {}),
         },
         includeFilings: true,
-        bundle: resolvedBundle,
-        wosBaseUrl: config.wosUrl,
-        wosAccessToken: config.accessToken,
-        wosFetchImpl: hostFetch,
       }),
     [config, hostFetch, resolvedBundle, resolvedScopeKey],
   );

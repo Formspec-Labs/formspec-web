@@ -385,6 +385,27 @@ async function forwardIntake(responseId: string, responseHash: string): Promise<
   return JSON.parse(text) as ForwardIntakeReply;
 }
 
+async function waitForPostSignDraftSync(
+  page: Page,
+  signReplies: ReadonlyArray<{ seq: number; status: number }>,
+  draftLoadReplies: ReadonlyArray<{ seq: number; status: number }>,
+  previousSignCount: number,
+): Promise<void> {
+  await expect.poll(() => signReplies.length, { timeout: 10_000 }).toBeGreaterThan(previousSignCount);
+  const signReply = signReplies.at(-1)!;
+  expect(signReply.status).toBe(200);
+  // DraftWriter holds its action fence across the post-sign port.load (POST /runtime/forms/{id}/drafts)
+  // until its finally block clears `fence`; wait for that sync + frame settle before clicking Submit.
+  await expect
+    .poll(() => draftLoadReplies.some((r) => r.seq > signReply.seq && r.status === 200), {
+      timeout: 10_000,
+    })
+    .toBe(true);
+  await page.evaluate(
+    () => new Promise<void>((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0))),
+  );
+}
+
 test.describe('Converged Live Backend + Chromium Multi-Actor Journey', () => {
   test.setTimeout(180_000);
 
@@ -469,33 +490,40 @@ test.describe('Converged Live Backend + Chromium Multi-Actor Journey', () => {
       '/overview/org-a/2026',
     );
 
+    let respHttpSeq = 0;
     const selectReplies: Array<{ status: number; body: unknown }> = [];
     const patchReplies: Array<{ status: number; body: unknown }> = [];
-    const signReplies: Array<{ status: number; body: unknown }> = [];
+    const draftLoadReplies: Array<{ seq: number; status: number }> = [];
+    const signReplies: Array<{ seq: number; status: number; body: unknown }> = [];
     const submitReplies: Array<{ status: number; body: unknown }> = [];
     const receiptReplies: Array<{ status: number; body: unknown }> = [];
 
     respPage.on('response', async (res) => {
+      const seq = ++respHttpSeq;
       const url = res.url();
-      if (url.endsWith('/responses/select') && res.request().method() === 'POST') {
+      const method = res.request().method();
+      if (url.endsWith('/responses/select') && method === 'POST') {
         try {
           selectReplies.push({ status: res.status(), body: await res.json() });
         } catch {
           // Ignore non-JSON body.
         }
-      } else if (url.includes('/drafts/') && res.request().method() === 'PATCH') {
+      } else if (url.includes('/runtime/forms/') && url.endsWith('/drafts') && method === 'POST') {
+        await res.text().catch(() => '');
+        draftLoadReplies.push({ seq, status: res.status() });
+      } else if (url.includes('/drafts/') && method === 'PATCH') {
         try {
           patchReplies.push({ status: res.status(), body: await res.json() });
         } catch {
           patchReplies.push({ status: res.status(), body: await res.text() });
         }
-      } else if (url.endsWith('/sign') && res.request().method() === 'POST') {
+      } else if (url.endsWith('/sign') && method === 'POST') {
         try {
-          signReplies.push({ status: res.status(), body: await res.json() });
+          signReplies.push({ seq, status: res.status(), body: await res.json() });
         } catch {
-          signReplies.push({ status: res.status(), body: await res.text() });
+          signReplies.push({ seq, status: res.status(), body: await res.text() });
         }
-      } else if (url.endsWith('/submit') && res.request().method() === 'POST') {
+      } else if (url.endsWith('/submit') && method === 'POST') {
         try {
           submitReplies.push({ status: res.status(), body: await res.json() });
         } catch {
@@ -653,8 +681,7 @@ test.describe('Converged Live Backend + Chromium Multi-Actor Journey', () => {
     // First valid Sign succeeds (200).
     const signCountBeforeValid = signReplies.length;
     await respPage.getByRole('button', { name: 'Sign filing' }).click();
-    await expect.poll(() => signReplies.length, { timeout: 10_000 }).toBeGreaterThan(signCountBeforeValid);
-    expect(signReplies.at(-1)?.status).toBe(200);
+    await waitForPostSignDraftSync(respPage, signReplies, draftLoadReplies, signCountBeforeValid);
 
     // Edit after Sign -> DraftWriter refuses Submit with "Sign this draft before submitting."
     // AND server-side POST /drafts/{id}/submit refuses with 409 until re-signed!
@@ -706,8 +733,7 @@ test.describe('Converged Live Backend + Chromium Multi-Actor Journey', () => {
 
     const signCountBeforeResign = signReplies.length;
     await respPage.getByRole('button', { name: 'Sign filing' }).click();
-    await expect.poll(() => signReplies.length, { timeout: 10_000 }).toBeGreaterThan(signCountBeforeResign);
-    expect(signReplies.at(-1)?.status).toBe(200);
+    await waitForPostSignDraftSync(respPage, signReplies, draftLoadReplies, signCountBeforeResign);
 
     const submitCountBeforeOk = submitReplies.length;
     await respPage.getByRole('button', { name: 'Submit filing' }).click();
@@ -852,15 +878,23 @@ test.describe('Converged Live Backend + Chromium Multi-Actor Journey', () => {
     await expect(returnedBanner).toBeVisible({ timeout: 15_000 });
     await expect(returnedBanner).toContainText(returnComment);
 
+    let revHttpSeq = 0;
     const patchReplies2: Array<{ status: number; body: unknown }> = [];
-    const signReplies2: Array<{ status: number; body: unknown }> = [];
+    const draftLoadReplies2: Array<{ seq: number; status: number }> = [];
+    const signReplies2: Array<{ seq: number; status: number; body: unknown }> = [];
     const submitReplies2: Array<{ status: number; body: unknown }> = [];
     revRespPage.on('response', async (res) => {
-      if (res.url().includes('/drafts/') && res.request().method() === 'PATCH') {
+      const seq = ++revHttpSeq;
+      const url = res.url();
+      const method = res.request().method();
+      if (url.includes('/runtime/forms/') && url.endsWith('/drafts') && method === 'POST') {
+        await res.text().catch(() => '');
+        draftLoadReplies2.push({ seq, status: res.status() });
+      } else if (url.includes('/drafts/') && method === 'PATCH') {
         patchReplies2.push({ status: res.status(), body: await res.json().catch(() => null) });
-      } else if (res.url().endsWith('/sign') && res.request().method() === 'POST') {
-        signReplies2.push({ status: res.status(), body: await res.json().catch(() => null) });
-      } else if (res.url().endsWith('/submit') && res.request().method() === 'POST') {
+      } else if (url.endsWith('/sign') && method === 'POST') {
+        signReplies2.push({ seq, status: res.status(), body: await res.json().catch(() => null) });
+      } else if (url.endsWith('/submit') && method === 'POST') {
         submitReplies2.push({ status: res.status(), body: await res.json().catch(() => null) });
       }
     });
@@ -882,9 +916,14 @@ test.describe('Converged Live Backend + Chromium Multi-Actor Journey', () => {
     await expect.poll(() => patchReplies2.length, { timeout: 10_000 }).toBeGreaterThan(patch2BeforeEdit);
     await expect(revRespPage.getByText('Draft saved.')).toBeVisible({ timeout: 10_000 });
 
+    const signCountBeforeReviseSign = signReplies2.length;
     await revRespPage.getByRole('button', { name: 'Sign filing' }).click();
-    await expect.poll(() => signReplies2.length, { timeout: 10_000 }).toBeGreaterThan(0);
-    expect(signReplies2.at(-1)?.status).toBe(200);
+    await waitForPostSignDraftSync(
+      revRespPage,
+      signReplies2,
+      draftLoadReplies2,
+      signCountBeforeReviseSign,
+    );
 
     await revRespPage.getByRole('button', { name: 'Submit filing' }).click();
     await expect.poll(() => submitReplies2.length, { timeout: 10_000 }).toBeGreaterThan(0);
