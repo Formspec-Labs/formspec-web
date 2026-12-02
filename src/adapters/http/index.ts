@@ -25,9 +25,14 @@ export {
   HttpDraftPort,
   HttpResponseSelector,
   extractJsonObjectMember,
+  type DraftProgressBatchRawInput,
+  type DraftRevisionPatchInput,
+  type DraftRevisionRepinInput,
+  type DraftVersionRepinInput,
   type FormTargetResolver,
   type HttpDraftPortConfig,
   type HttpResponseSelectorConfig,
+  type RawHttpResult,
   type ResolvedFormTarget,
 } from './draft-port.ts';
 export { defaultFormIdResolver, type FormIdResolver } from './form-id.ts';
@@ -92,3 +97,9 @@ export {
   type RespondentReceiptReadResult,
   type RespondentServerReceipt,
 } from './response-receipt.ts';
+
+export {
+  HttpGrantedSpacesAdapter,
+  createHttpGrantedSpacesAdapter,
+  type HttpGrantedSpacesAdapterConfig,
+} from './granted-spaces.ts';

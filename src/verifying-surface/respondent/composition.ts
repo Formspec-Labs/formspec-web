@@ -19,16 +19,33 @@ import {
   respondentSurfaceDeploymentIsConfigured,
 } from '../../config/respondent-surface.ts';
 import { createHttpSurfaceBundleSource } from '../../adapters/http/surface-bundle-source.ts';
+import {
+  HttpDraftPort,
+  HttpResponseSelector,
+  type FormTargetResolver,
+  type ResolvedFormTarget,
+} from '../../adapters/http/draft-port.ts';
+import { AnonymousSessionBridge } from '../../adapters/http/anonymous-session.ts';
+import { defaultFormIdResolver } from '../../adapters/http/form-id.ts';
+import { HttpClient, type FetchLike } from '../../adapters/http/http-client.ts';
 import { createIntegritySurfaceBundleVerifier } from '../../adapters/integrity/surface-bundle-verifier.ts';
 import { freezeComposition } from '../../policy/index.ts';
+import { isRecord } from '../../shared/is-record.ts';
+import { parseScopeKey } from '../../shared/scope-key.ts';
 
 export interface RespondentSurfaceComposition {
   readonly composition: Composition;
   readonly bundleConfig: RespondentSurfaceBundleConfig;
 }
 
+export interface RespondentSurfaceCompositionOptions {
+  readonly definitionUrl?: string;
+  readonly fetchImpl?: FetchLike;
+}
+
 export function createRespondentSurfaceComposition(
   config: FormspecWebConfig,
+  options: RespondentSurfaceCompositionOptions = {},
 ): RespondentSurfaceComposition {
   if (!respondentSurfaceDeploymentIsConfigured(config)) {
     throw new Error(
@@ -84,8 +101,80 @@ export function createRespondentSurfaceComposition(
     })),
   };
 
+  const serverUrl = config.referenceAdapters?.formspecStack?.formspecServerUrl;
+  let draftPort: HttpDraftPort | undefined;
+  let responseSelector: HttpResponseSelector | undefined;
+  if (typeof serverUrl === 'string' && serverUrl.trim()) {
+    const anonymousSessions = new AnonymousSessionBridge({
+      baseUrl: serverUrl,
+      scopeKey: config.scopeKey,
+      ...(options.fetchImpl ? { fetchImpl: options.fetchImpl } : {}),
+    });
+    let activeDefinitionTarget:
+      | { readonly url: string; readonly version?: string }
+      | undefined = options.definitionUrl ? { url: options.definitionUrl } : undefined;
+    const sessionToken = async (): Promise<string | undefined> =>
+      activeDefinitionTarget
+        ? (
+            await anonymousSessions.sessionForForm(
+              activeDefinitionTarget.url,
+              activeDefinitionTarget.version,
+            )
+          ).sessionToken
+        : undefined;
+    const formTargetCache = new Map<string, ResolvedFormTarget>();
+    const resolveForm: FormTargetResolver = async (scope, definitionUrl, definitionVersion) => {
+      activeDefinitionTarget = {
+        url: definitionUrl,
+        ...(definitionVersion ? { version: definitionVersion } : {}),
+      };
+      const cacheKey = `${scope}\0${definitionUrl}\0${definitionVersion ?? ''}`;
+      const cached = formTargetCache.get(cacheKey);
+      if (cached) return cached;
+      const formId = defaultFormIdResolver(definitionUrl, definitionVersion);
+      const scopeKey = /^[0-9a-f]{64}$/.test(scope) ? parseScopeKey(scope) : config.scopeKey;
+      const client = new HttpClient({
+        baseUrl: serverUrl,
+        scopeKey,
+        accessToken: async () =>
+          (await anonymousSessions.sessionForForm(definitionUrl, definitionVersion)).sessionToken,
+        ...(options.fetchImpl ? { fetchImpl: options.fetchImpl } : {}),
+      });
+      const payload = await client.getJson<unknown>(`/runtime/forms/${encodeURIComponent(formId)}`);
+      if (
+        !isRecord(payload) ||
+        typeof payload.form_id !== 'string' ||
+        typeof payload.form_version_id !== 'string' ||
+        !payload.form_version_id.trim()
+      ) {
+        throw new Error(`Published form target unavailable for ${definitionUrl}`);
+      }
+      const target: ResolvedFormTarget = {
+        formId: payload.form_id,
+        formVersionId: payload.form_version_id,
+      };
+      formTargetCache.set(cacheKey, target);
+      return target;
+    };
+    draftPort = new HttpDraftPort({
+      baseUrl: serverUrl,
+      defaultScopeKey: config.scopeKey,
+      resolveForm,
+      accessToken: sessionToken,
+      ...(options.fetchImpl ? { fetchImpl: options.fetchImpl } : {}),
+    });
+    responseSelector = new HttpResponseSelector({
+      baseUrl: serverUrl,
+      scopeKey: config.scopeKey,
+      accessToken: sessionToken,
+      ...(options.fetchImpl ? { fetchImpl: options.fetchImpl } : {}),
+    });
+  }
+
   const composition = freezeComposition({
     ...base,
+    ...(draftPort ? { draftPort } : {}),
+    ...(responseSelector ? { responseSelector } : {}),
     surfaceBundleSource: createHttpSurfaceBundleSource({
       allowedOrigins: bundleConfig.allowedOrigins,
       maxBytes: bundleConfig.maxBytes,

@@ -22,4 +22,15 @@ export { createUnavailableComposition } from './unavailable.ts';
 
 export { createTaskComposition } from './task.ts';
 
+export {
+  buildDefinitionSelectionRequests,
+  createHostedSurfaceRuntime,
+  createMultiSpaceHostedSurfaceRuntime,
+  type DefinitionInstanceResolutionBundle,
+  type HostedSurfaceRuntime,
+  type HostedSurfaceRuntimeConfig,
+  type MultiSpaceHostedSurfaceConfig,
+  type MultiSpaceHostedSurfaceRuntime,
+} from './hosted-surface.ts';
+
 export type { NativeHostEventCapability } from '../shared/native-host-events.ts';

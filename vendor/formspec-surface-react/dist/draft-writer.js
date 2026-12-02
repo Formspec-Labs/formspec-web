@@ -948,6 +948,11 @@ export function createDraftWriter(options) {
                 if (deliveries)
                     engine.updateResponseInstanceResolutions?.(deliveries);
             }
+            if ((kind === 'prepare' || kind === 'sign' || kind === 'submit') && options.refreshBeforeSubmit) {
+                await options.refreshBeforeSubmit();
+                if (!isCurrent())
+                    throw new Error('Draft changed before the filing action.');
+            }
             const draft = Object.freeze({ key, definitionVersion, revision, responseJson: latest.draft.responseJson });
             const latestResponse = parseJsonExact(latest.draft.responseJson);
             if (latestResponse.explanations)

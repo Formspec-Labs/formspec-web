@@ -33,3 +33,18 @@ export { createIntakeResponseCompletion } from './intake-response-completion.ts'
 export { createTaskResponseCompletion } from './task-response-completion.ts';
 export { prepareStaticTaskPresentation, type AcceptedTaskSignIdentity } from './static-task-presentation.ts';
 export { replaceNativeFormEngine, type NativeEngineReplacement, type NativeEngineReplacementInput } from './native-engine-replacement.ts';
+export {
+  SPACE_QUERY_PARAM,
+  attachSpaceToHref,
+  createGrantedSpacesHostBinding,
+  parseActiveSpaceFromHref,
+  type GrantedSpacesHostBinding,
+  type GrantedSpacesHostBindingOptions,
+  type ScopedSpaceReadResult,
+  type SpaceSelectionResult,
+} from './granted-spaces.ts';
+export {
+  getFieldRefValue,
+  parseFieldRefPath,
+  setFieldRefValue,
+} from './field-ref-path.ts';

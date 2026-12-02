@@ -94,7 +94,7 @@ export function checkFelExtensionName(name: string): void;
  *
  * Returns a JavaScript error on invalid input JSON.
  */
-export function checkResponseProjection(instance_json: string, consumer_json: string, upstream_definitions_json: string): string;
+export function checkResponseProjection(instance_json: string, consumer_json: string, upstream_definitions_json: string, mappings_json?: string | null): string;
 
 /**
  * Coerce a field value using item + bind + definition metadata (JSON in/out).
@@ -371,7 +371,7 @@ export interface InitOutput {
     readonly assembleDefinition: (a: number, b: number, c: number, d: number, e: number) => void;
     readonly canonicalizeResponseData: (a: number, b: number, c: number, d: number, e: number) => void;
     readonly checkFelExtensionName: (a: number, b: number, c: number) => void;
-    readonly checkResponseProjection: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => void;
+    readonly checkResponseProjection: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => void;
     readonly coerceFieldValue: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => void;
     readonly collectFelRewriteTargets: (a: number, b: number, c: number) => void;
     readonly computeDependencyGroups: (a: number, b: number, c: number) => void;

@@ -2,6 +2,7 @@
 import { createFormEngine, initFormspecEngine, responseSubjectId, } from '@formspec-org/engine';
 import { parseJsonExact } from '@formspec-org/integrity-canonical';
 import { resolvePageSequence } from '@formspec-org/layout';
+import { collectReferencedRowKeys, extractRowReferences, } from '@formspec-org/surface';
 import { definitionResponseRequests, resolveDefinitionReads, responseDeliveries } from './definition-response-reads.js';
 import { readSubmitEvaluation, summarizeDraftProgress } from './draft-progress.js';
 import { createDraftWriter, readCommittedExplanationsAtRevision, } from './draft-writer.js';
@@ -206,6 +207,7 @@ export function createDraftSession(storage, browserPort, checkpointPorts) {
                         const expectedRevision = loaded.status === 'initialized' ? loaded.revision : draft?.revision ?? null;
                         const read = await resolveReads(definition, key, pins, expectedRevision, lifetime.signal);
                         resolutions = read.deliveries;
+                        const referencedRowKeys = await collectReferencedRowKeys(definition, storage.responses, { scope: key.scope, ...(key.subject && { consumerSubject: key.subject.keys }) }, lifetime.signal);
                         const afterReadsEpoch = commitEpoch.get(id) ?? 0;
                         if (afterReadsEpoch !== epoch) {
                             epoch = afterReadsEpoch;
@@ -230,6 +232,7 @@ export function createDraftSession(storage, browserPort, checkpointPorts) {
                         const savedExplanations = response?.explanations ?? (!draftSnapshot ? filedResponse?.explanations : undefined);
                         const engine = createFormEngine(definition, {
                             responseInstanceResolutions: resolutions,
+                            ...(Object.keys(referencedRowKeys).length > 0 && { referencedRowKeys }),
                             ...(key.subject && { responseSubject: key.subject }),
                             ...(draftSnapshot && { draftSnapshot }),
                             ...(savedExplanations && { savedExplanations }),
@@ -257,6 +260,16 @@ export function createDraftSession(storage, browserPort, checkpointPorts) {
                                 invoker: input.responseActionInvoker,
                                 checkpointPorts,
                                 waitForReview: () => pendingReviews.get(id),
+                                ...(extractRowReferences(definition).length > 0 && {
+                                    refreshBeforeSubmit: async () => {
+                                        const refreshed = await collectReferencedRowKeys(definition, storage.responses, {
+                                            scope: key.scope,
+                                            ...(key.subject && { consumerSubject: key.subject.keys }),
+                                            failClosed: true,
+                                        }, lifetime.signal);
+                                        engine.setReferencedRowKeys(refreshed);
+                                    },
+                                }),
                                 report: (notice, options) => { for (const notify of consumers.keys())
                                     notify(notice, options); },
                                 onActionFinding: (finding) => {

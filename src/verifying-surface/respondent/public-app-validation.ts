@@ -1,4 +1,5 @@
 import {
+  catalogResponseSelection,
   SURFACE_LOCALE_KEY_PREFIX,
   SURFACE_STRING_KEYS,
 } from '@formspec-org/surface';
@@ -11,7 +12,7 @@ import type {
   AppGraphCrossArtifactValidator,
   AppGraphDiagnostic,
 } from '@formspec-org/app-graph';
-import type { LocaleDocument } from '@formspec-org/types';
+import type { DataSource, LocaleDocument } from '@formspec-org/types';
 import locale20Schema from '../../../vendor/formspec-schemas/locale-v2.0.schema.json';
 import type { SurfaceBundleValidationConfig } from '../admission.ts';
 
@@ -499,9 +500,20 @@ function validateReceiptSources(
         && record(source.schema) !== undefined
         && (availability?.level === 'route' || availability?.level === 'slot')
       );
+      const isCatalogResponse = (
+        source.kind === 'definition-response'
+        && source.owner === 'formspec'
+        && runtime?.authorizationBoundary === 'formspec-session'
+        && (runtime.delivery === 'snapshot' || runtime.delivery === 'live')
+        && provenance?.kind === 'definition-response'
+        && record(source.schema) !== undefined
+        && availability !== undefined
+        && availability.level !== 'module'
+        && catalogResponseSelection(source as unknown as DataSource) !== undefined
+      );
       if (isReceipt) {
         receiptSources += 1;
-      } else {
+      } else if (!isCatalogResponse) {
         diagnostics.push(diagnostic(
           'RESPONDENT-ACTOR-DATA-SOURCE-REFUSED',
           `Data source '${text(source.id) ?? '<unknown>'}' is not the host-authorized respondent receipt source.`,

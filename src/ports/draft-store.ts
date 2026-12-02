@@ -14,6 +14,19 @@ import type { ApplicationCaseReceipt, ApplicationCaseLookupUnavailable } from '.
 import type { SignedResponseSigning, PendingResponseSigning, SavedResponseDraft } from './response-signing.ts';
 
 export type { FormResponse } from '@formspec-org/types';
+export type {
+  DraftKey as SurfaceDraftKey,
+  DraftLoadResult,
+  DraftPort,
+  DraftRecord,
+  DraftRepinInput,
+  DraftRepinInstanceRequest,
+  DraftRepinResult,
+  DraftSaveInput,
+  DraftSaveResult,
+  DraftStartInput,
+  DraftStartResult,
+} from '@formspec-org/surface';
 
 /** Opaque identifier scoping drafts (form + user/subject). */
 export interface DraftKey {
@@ -158,7 +171,7 @@ export interface DraftStore {
   /** Explicit revision-checked re-pin for declared `at-open` response instances (Core §4260). */
   repinDraft?(key: DraftKey, options: DraftRepinOptions): Promise<DraftRepinOutcome>;
   /** No-create batch read of committed DraftProgressSummary rows. */
-  readDraftProgress?(queries: readonly DraftProgressQueryInput[]): Promise<Record<string, unknown>>;
+  readDraftProgress?(queries: readonly DraftProgressQueryInput[], key?: DraftKey): Promise<Record<string, unknown>>;
   list(subjectRef: string): Promise<DraftKey[]>;
   delete(key: DraftKey): Promise<void>;
   /** Called by the shell when identity changes (revoke / logout). */

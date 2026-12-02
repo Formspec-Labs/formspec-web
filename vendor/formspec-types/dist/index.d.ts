@@ -62,6 +62,7 @@ export type FormItem = Item & {
         editable?: boolean;
     };
     seedFrom?: import('./generated/definition.js').SeedFrom;
+    rowReferences?: import('./generated/definition.js').RowReference[];
     /** Definition-local documents this Field declares as its attestation scope. */
     attests?: import('./generated/definition.js').DocumentId[];
     presentation?: Presentation;

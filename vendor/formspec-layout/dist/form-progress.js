@@ -128,10 +128,6 @@ function readWarningAnswers(results, explanationState) {
     }
     return { owed: [...owed.values()], owedAnswers, currentAnswers };
 }
-/** Whether a warning Shape asks for an answer (Core §5.2.1), which only the explanation state reports outside Submit. */
-export function declaresWarningFollowUps({ shapes, warningExplanation }) {
-    return (shapes ?? []).some(shape => shape.severity === 'warning' && (shape.explanation ?? warningExplanation ?? 'none') !== 'none');
-}
 /**
  * Merge Submit-timing Shape results from a paused Submit evaluation into a live `EvaluatedFormState`
  * so the Workspace Findings margin matches the form-status tracker before and after Submit (including

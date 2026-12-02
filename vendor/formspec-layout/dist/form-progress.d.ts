@@ -1,5 +1,5 @@
 /** @filedesc Counts the live evaluated instances, findings and owed warning follow-ups once for progress consumers. */
-import { type EvaluatedFormState, type FormDefinition, type ValidationResult } from '@formspec-org/types';
+import { type EvaluatedFormState, type ValidationResult } from '@formspec-org/types';
 import { type PageSequenceEntry } from './page-sequence.js';
 import { type ValidationSummaryRow, type ValidationSummarySource } from './validation-summary.js';
 export interface ProgressCounts {
@@ -84,8 +84,6 @@ export interface FormProgressSummary {
     findings: ProgressFinding[];
     followUps: ProgressFollowUp[];
 }
-/** Whether a warning Shape asks for an answer (Core §5.2.1), which only the explanation state reports outside Submit. */
-export declare function declaresWarningFollowUps({ shapes, warningExplanation }: Pick<FormDefinition, 'shapes' | 'warningExplanation'>): boolean;
 /**
  * Merge Submit-timing Shape results from a paused Submit evaluation into a live `EvaluatedFormState`
  * so the Workspace Findings margin matches the form-status tracker before and after Submit (including

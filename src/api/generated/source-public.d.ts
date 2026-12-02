@@ -1243,6 +1243,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/spaces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["granted_spaces"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/support-access/requests": {
         parameters: {
             query?: never;
@@ -1598,6 +1614,19 @@ export interface components {
             response_id: string;
             signers: components["schemas"]["SignatureSignerCommand"][];
         };
+        /** DefinitionResponseSelectionRequest */
+        DefinitionResponseSelectionRequest: {
+            consumerSubject?: components["schemas"]["ResponseSelectionSubjectKeys"];
+            fallback?: null | boolean | Record<string, unknown> | unknown[] | number | string;
+            key: string;
+            /** @enum {string} */
+            kind: "definition";
+            pin?: components["schemas"]["ResponseSelectionDelivery"];
+            /** ResponseSelectionProjection */
+            projection?: string[];
+            scope: string;
+            selection: components["schemas"]["ResponseSelection"];
+        };
         /** @description Expected draft revision fence enforced across Prepare, Sign, Submit, and Re-Pin (`fs-yvfo`). */
         DraftFence: {
             /** Format: int64 */
@@ -1633,6 +1662,7 @@ export interface components {
             key: string;
             sections: components["schemas"]["DraftProgressSectionPlan"][];
             subject?: components["schemas"]["FilingSubjectInput"] | null;
+            subjectMatch?: components["schemas"]["DraftProgressSubjectMatch"] | null;
         };
         /** @description No-create read outcome for one queried draft progress entry (`fs-yvfo`, ADR 0175). */
         DraftProgressReadOutcome: components["schemas"]["DraftProgressSummary"] | components["schemas"]["DraftProgressStatusOutcome"];
@@ -1650,6 +1680,22 @@ export interface components {
         DraftProgressStatusOutcome: {
             status: components["schemas"]["DraftProgressStatusKind"];
         };
+        /** @description Subject-key matcher for `POST /drafts/progress` (`fs-1jd0`). */
+        DraftProgressSubjectMatch: {
+            predicates: components["schemas"]["DraftProgressSubjectPredicate"][];
+            type: string;
+        };
+        /** @description One subject-key predicate inside `DraftProgressSubjectMatch` (`fs-1jd0`). */
+        DraftProgressSubjectPredicate: {
+            key: string;
+            op: components["schemas"]["DraftProgressSubjectPredicateOp"];
+            value: unknown;
+        };
+        /**
+         * @description Comparison operator for `POST /drafts/progress` `subjectMatch` predicates (`fs-1jd0`).
+         * @enum {string}
+         */
+        DraftProgressSubjectPredicateOp: "eq" | "le" | "ge";
         /**
          * DraftProgressSummary
          * @description Advisory progress for one committed draft, grouped by authored section ID.
@@ -1899,6 +1945,18 @@ export interface components {
             owner_principal_id: string;
             slug: string;
             version_lineage: string[];
+        };
+        /** @description One workspace granted to the authenticated caller (`GET /spaces`, `fs-1jd0`). */
+        GrantedSpaceView: {
+            environment?: string | null;
+            label: string;
+            scopeId: string;
+            tenant: string;
+            workspace: string;
+        };
+        /** @description Permitted workspaces for the authenticated caller (`GET /spaces`, `fs-1jd0`). */
+        GrantedSpacesView: {
+            spaces: components["schemas"]["GrantedSpaceView"][];
         };
         /** @description Request body for initializing a draft before any canonical Response exists. */
         InitializeDraftCommand: {
@@ -2336,12 +2394,12 @@ export interface components {
             content_type: string;
             object_ref: string;
         };
-        /** @description Explicit, revision-checked request to re-pin `pin: "at-open"` selections on an unsigned draft (`Core §4.4.1`). */
+        /** @description Explicit, revision-checked request to re-pin `pin: "at-open"` selections or upgrade version on an unsigned draft (`Core §4.4.1`, `fs-cvrl`). */
         RepinDraftCommand: {
             draftFence?: components["schemas"]["DraftFence"] | null;
             /** Format: int64 */
             expected_draft_version: number;
-            instances: components["schemas"]["RepinInstanceRequest"][];
+            instances?: components["schemas"]["RepinInstanceRequest"][];
             /** @description Target field paths the preparer explicitly selected to refill from the refreshed selection. */
             refill_fields?: string[] | null;
             /** @description Optional refilled values for a subset of `refill_fields` (e.g. evaluated from a prefill Mapping). */
@@ -2350,6 +2408,12 @@ export interface components {
             } | null;
             /** @description When true, refreshes `draft_option_snapshots` atomically alongside the updated selection pins. */
             refresh_option_snapshot?: boolean;
+            /** @description Precondition asserting the draft's stored Definition semantic version (`fs-cvrl`). */
+            stored_definition_version?: string | null;
+            /** @description Target Definition semantic version when explicitly upgrading a stale draft on re-pin (`fs-cvrl`). */
+            target_definition_version?: string | null;
+            /** @description Target FormVersion identifier when explicitly upgrading a stale draft on re-pin (`fs-cvrl`). */
+            target_form_version_id?: string | null;
         };
         /** @description One `pin: "at-open"` instance requested for explicit re-pin (`Core §4.4.1`). */
         RepinInstanceRequest: {
@@ -2409,6 +2473,73 @@ export interface components {
             opBatchHash: string;
             sessionRef: Record<string, unknown>;
         };
+        /**
+         * ResponseSelection
+         * @description Closed, same-scope Response selection shared by Definition instances and catalog sources. Authorize read before querying; order by authored instant descending then Response id ascending. Definition-local predicates use only from.subject; routeParam is catalog-only.
+         * @example {
+         *       "cardinality": "latest",
+         *       "definition": {
+         *         "compatibleVersions": ">=1.0.0 <2.0.0",
+         *         "url": "urn:example:forms:report"
+         *       },
+         *       "pin": "none",
+         *       "status": "completed",
+         *       "subject": [
+         *         {
+         *           "from": {
+         *             "subject": "orgId"
+         *           },
+         *           "key": "orgId",
+         *           "op": "eq"
+         *         },
+         *         {
+         *           "from": {
+         *             "subject": "period"
+         *           },
+         *           "key": "period",
+         *           "offset": -1,
+         *           "op": "eq"
+         *         }
+         *       ],
+         *       "whenNone": "empty"
+         *     }
+         */
+        ResponseSelection: {
+            /**
+             * @description Select latest overall or latest per distinct subject after filtering and fixed ordering.
+             * @enum {string}
+             */
+            cardinality: "latest" | "latest-per-subject";
+            definition: components["schemas"]["TargetDefinition"];
+            /**
+             * Format: uri
+             * @description Review outcome resolved by DispositionAuthority using responseId and responseHash, never inherited by an amendment.
+             */
+            disposition?: string;
+            /**
+             * Format: uri
+             * @description URL of an optional Mapping applied forward.
+             */
+            mapping?: string;
+            /**
+             * @description at-open selects and records a pin at draft open; later loads retain the pin and report newer.
+             * @enum {string}
+             */
+            pin: "none" | "at-open";
+            /**
+             * @description completed selects immutable filings. current selects the unit open draft, else latest completed; distinct from catalog delivery draft.
+             * @enum {string}
+             */
+            status: "completed" | "current";
+            /** @description Predicates over upstream subject keys; empty means no key predicates. */
+            subject: components["schemas"]["SubjectPredicate"][];
+            /**
+             * @description Successful no-match behavior. empty delivers fallback and records none; authorization refusal always remains unavailable.
+             * @default unavailable
+             * @enum {string}
+             */
+            whenNone: "unavailable" | "empty";
+        };
         /** ResponseSelectionDelivery */
         ResponseSelectionDelivery: {
             mapping?: components["schemas"]["ResponseSelectionMapping"];
@@ -2431,6 +2562,8 @@ export interface components {
         };
         /** ResponseSelectionOutcome */
         ResponseSelectionOutcome: components["schemas"]["AvailableResponseSelection"] | components["schemas"]["UnavailableResponseSelection"];
+        /** ResponseSelectionRequest */
+        ResponseSelectionRequest: components["schemas"]["DefinitionResponseSelectionRequest"] | components["schemas"]["CatalogResponseSelectionRequest"];
         /** ResponseSelectionSubjectKeys */
         ResponseSelectionSubjectKeys: {
             [key: string]: string | number;
@@ -2612,6 +2745,24 @@ export interface components {
             /** @description For example "signed by principal_x on behalf of signer_y". */
             summary: string;
         };
+        /** SubjectPredicate */
+        SubjectPredicate: {
+            from: {
+                /** @description Catalog route parameter; prohibited in Definition-local response instances. Integer keys require ^-?[0-9]+$ converted exactly in base 10 before comparison or offset. Reject malformed values and integers outside the I-JSON range of -9007199254740991 to 9007199254740991 as unavailable. String keys use the string unchanged. */
+                routeParam?: string;
+                /** @description Key declared by the consuming Definition subject. */
+                subject?: string;
+            };
+            /** @description Upstream subject key to compare. */
+            key: string;
+            /** @description Added to the referenced key before comparison; allowed only for integer keys. */
+            offset?: number;
+            /**
+             * @description Compare the upstream key with the referenced value plus any offset. le and ge are allowed only for integer keys; eq preserves the declared type.
+             * @enum {string}
+             */
+            op: "eq" | "le" | "ge";
+        };
         /** @description Request body for submitting a draft. */
         SubmitDraftCommand: {
             anonymous_session_token?: string | null;
@@ -2677,6 +2828,16 @@ export interface components {
         SupportScopeView: {
             /** @description The key of the scope the operator intends to act in (64 lowercase hex). */
             scope_key: string;
+        };
+        /** TargetDefinition */
+        TargetDefinition: {
+            /** @description Semver range expression describing which Definition versions this document supports. */
+            compatibleVersions?: string;
+            /**
+             * Format: uri
+             * @description Canonical URL of the target Definition.
+             */
+            url: string;
         };
         /**
          * @description Supplies verified task-prefill paths without duplicating original answers or context.
@@ -5348,11 +5509,11 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CatalogResponseSelectionRequest"];
+                "application/json": components["schemas"]["ResponseSelectionRequest"];
             };
         };
         responses: {
-            /** @description Catalog Response selection outcome */
+            /** @description Catalog or Definition Response selection outcome */
             200: {
                 headers: {
                     "Cache-Control"?: "private, no-store";
@@ -7517,6 +7678,47 @@ export interface operations {
                 };
             };
             /** @description Storage unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    granted_spaces: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Granted workspaces for the authenticated principal */
+            200: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GrantedSpacesView"];
+                };
+            };
+            /** @description Verified authenticated principal required */
+            401: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Identity or membership authority unavailable */
             503: {
                 headers: {
                     "Cache-Control"?: "private, no-store";

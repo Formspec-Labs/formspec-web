@@ -16,7 +16,22 @@ export type {
   LayoutHostEvidence,
   LocaleDocument,
 } from './definition-source.ts';
-export type { DraftStore, DraftKey, FormResponse } from './draft-store.ts';
+export type {
+  DraftStore,
+  DraftKey,
+  FormResponse,
+  SurfaceDraftKey,
+  DraftPort,
+  DraftRecord,
+  DraftLoadResult,
+  DraftSaveInput,
+  DraftSaveResult,
+  DraftRepinInput,
+  DraftRepinInstanceRequest,
+  DraftRepinResult,
+  DraftStartInput,
+  DraftStartResult,
+} from './draft-store.ts';
 export { DraftVersionConflictError } from './draft-store.ts';
 export { ResponseSigningUnresolvedError } from './response-signing.ts';
 export type {
@@ -197,3 +212,9 @@ export type { SignedTaskDraft, TaskDraftAssociation, TaskDraftLaunchSelection } 
 export type { InitialNativeRequest } from './initial-mixed-proof.ts';
 
 export { StatusReadError } from './status-reader.ts';
+
+export type {
+  GrantedSpace,
+  GrantedSpacesPort,
+  GrantedSpacesReadResult,
+} from './granted-spaces.ts';

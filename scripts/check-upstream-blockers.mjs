@@ -73,6 +73,7 @@ const DRAFT_READ = 'GET /drafts/{draft_id}';
 const DRAFT_ENDPOINTS_WITHOUT_ID = new Set([
   'POST /runtime/forms/{form_id}/drafts', // create a draft
   'POST /runtime/task-drafts', // launch a task draft
+  'POST /drafts/progress', // no-create batch progress summary counts only; does not return draft IDs or payload
 ]);
 // Handlers whose names read like lookup/list but are not EXT-26.
 const NON_LOOKUP_DRAFT_HANDLERS = new Set([

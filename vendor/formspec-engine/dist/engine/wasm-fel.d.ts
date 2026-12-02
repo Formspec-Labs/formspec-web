@@ -12,6 +12,7 @@ export declare function wasmEvaluateDefinitionPayload(options: {
     resolvedOptions?: ResolvedOptionListsInput;
     subjectType?: string | null;
     subjectKeys?: ResponseSubjectKeys;
+    referencedRowKeys?: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>>;
     explanations?: DraftExplanation[];
 }): {
     nowIso: string;
@@ -22,6 +23,7 @@ export declare function wasmEvaluateDefinitionPayload(options: {
     resolvedOptions?: ResolvedOptionListsInput;
     subjectType?: string | null;
     subjectKeys?: ResponseSubjectKeys;
+    referencedRowKeys?: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>>;
     explanations?: DraftExplanation[];
 };
 export type EvalShapeTiming = 'continuous' | 'submit' | 'demand';

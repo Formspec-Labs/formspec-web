@@ -202,6 +202,13 @@ export type AppGraphHostLandmarkRole = 'main' | 'navigation' | 'complementary';
 export interface AppGraphHostLandmarks {
     reserved: AppGraphHostLandmarkRole[];
 }
+export type AppGraphHistoricalDefinitionsEvidence = {
+    status: 'available';
+    definitions: readonly unknown[];
+} | {
+    status: 'unavailable';
+    reason?: string;
+};
 export interface AppGraphHostEvidence {
     uiGraphPolicies?: AppGraphHostEvidenceDocument[];
     componentGraphContexts?: AppGraphHostEvidenceDocument[];
@@ -217,6 +224,8 @@ export interface AppGraphHostEvidence {
      */
     needsDocuments?: AppGraphHostEvidenceDocument[];
     hostLandmarks?: AppGraphHostLandmarks;
+    /** Published Definition versions supplied as historical upstream evidence for Response projection checks. */
+    historicalDefinitions?: AppGraphHistoricalDefinitionsEvidence;
 }
 export interface AppGraphEvidenceSchemaResult {
     evidenceSlot: string;

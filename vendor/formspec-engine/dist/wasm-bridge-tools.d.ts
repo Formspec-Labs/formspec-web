@@ -121,6 +121,11 @@ export interface WasmLintDocumentOptions {
     noFel?: boolean;
     /** For an AppGraph projection check, pass all loaded Definitions for the selected URL. */
     upstreamDefinitions?: readonly unknown[];
+    /** Resolved Mapping documents paired with their canonical catalog URL for mapped catalog sources. */
+    mappingDocuments?: readonly {
+        url: string;
+        document: unknown;
+    }[];
     /** The consuming form and how it receives data, or null for a widget. */
     projectionConsumer?: ProjectionConsumer | null;
 }
@@ -147,7 +152,10 @@ export interface InstanceProjectionDiagnostic {
     message: string;
 }
 /** Check an instance or catalog source against every eligible upstream Definition. */
-export declare function checkInstanceProjection(source: unknown, projectionConsumer: ProjectionConsumer | null, upstreamDefinitions: readonly unknown[]): InstanceProjectionDiagnostic[];
+export declare function checkInstanceProjection(source: unknown, projectionConsumer: ProjectionConsumer | null, upstreamDefinitions: readonly unknown[], mappingDocuments?: readonly {
+    url: string;
+    document: unknown;
+}[]): InstanceProjectionDiagnostic[];
 /** Lint a Formspec document, or check a response projection when given upstream Definitions. */
 export declare function wasmLintDocument(doc: unknown, options?: WasmLintDocumentOptions): {
     documentType: string | null;

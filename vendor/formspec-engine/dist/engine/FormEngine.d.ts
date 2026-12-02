@@ -60,6 +60,7 @@ export declare class FormEngine implements IFormEngine {
     private readonly _explanations;
     private readonly _responseSubject;
     private readonly _responseInstanceResolutions;
+    private _referencedRowKeys;
     private readonly _responseInstanceNewer;
     private _registryDocuments;
     private readonly _resolvedOptionSets;
@@ -167,6 +168,8 @@ export declare class FormEngine implements IFormEngine {
     private isCalculated;
     private bindAt;
     private storeFieldValue;
+    /** Update Submit-time referenced repeat row keys across `(groupPath, keyField)` pairs (Core §4.2.2.2). */
+    setReferencedRowKeys(keys: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>>): void;
     /** Whether the evaluator refused the supplied Response subject. */
     hasSubjectRefusal(): boolean;
     /** The evaluator's typed finding for a refused Response subject. */

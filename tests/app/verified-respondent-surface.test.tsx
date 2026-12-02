@@ -25,9 +25,18 @@ import type {
   RespondentSurfaceBundleConfig,
 } from '../../src/config/types.ts';
 import { publicPortalProfile } from '../../src/profiles/profiles.ts';
+import { resolveActiveConfig } from '../../src/config/index.ts';
 import { createTestComposition, testDefinition } from '../fixtures/composition.ts';
 import { demoSampleForm } from '../../src/demo/index.ts';
 import { stubDraftStore } from '../../src/adapters/stub/draft-store.ts';
+import {
+  HttpDraftPort,
+  HttpResponseSelector,
+} from '../../src/adapters/http/draft-port.ts';
+import { HttpGrantedSpacesAdapter } from '../../src/adapters/http/granted-spaces.ts';
+import { parseScopeKey } from '../../src/shared/scope-key.ts';
+import { jsonResponse, problemResponse, recordingFetch } from '../adapters/http/test-fetch.ts';
+import type { Sha256Digest } from '@formspec-org/types';
 import {
   loadSurfaceBundleSchemaValidators,
 } from '../../src/adapters/schema/index.ts';
@@ -52,6 +61,9 @@ import {
 import {
   VerifiedRespondentSurface,
 } from '../../src/verifying-surface/respondent/VerifiedRespondentSurface.tsx';
+import {
+  createRespondentSurfaceComposition,
+} from '../../src/verifying-surface/respondent/composition.ts';
 import {
   withRespondentPublicAppValidation,
 } from '../../src/verifying-surface/respondent/public-app-validation.ts';
@@ -294,6 +306,309 @@ describe('verified respondent Surface integration', () => {
     expect(await within(receiptRegion).findByText(fingerprint)).toBeDefined();
     expect(await within(receiptRegion).findByText('accepted')).toBeDefined();
   });
+
+  it('authorizes catalogResponseSelection through responseSelector, refuses unauthorized non-response sources, and preserves space switching across navigation', async () => {
+    const scopeA = '1'.repeat(64);
+    const scopeB = '2'.repeat(64);
+    const digest = `sha256:${'9'.repeat(64)}` as Sha256Digest;
+    const { fetch, requests } = recordingFetch((req) => {
+      const path = new URL(req.url).pathname;
+      if (req.method === 'GET' && path === '/spaces') {
+        return jsonResponse({
+          spaces: [
+            { scopeId: scopeA, tenant: 't-a', workspace: 'w-a', label: 'Space Alpha' },
+            { scopeId: scopeB, tenant: 't-b', workspace: 'w-b', label: 'Space Beta' },
+          ],
+        });
+      }
+      if (req.method === 'POST' && path === '/responses/select') {
+        const reqScopeKey = req.headers.get('x-stack-scope-key');
+        const fullName =
+          reqScopeKey === scopeB ? 'Grace Hopper (Beta)' : 'Grace Hopper (Alpha)';
+        return jsonResponse({
+          status: 'available',
+          value: { applicant: { fullName } },
+          records: [
+            {
+              responseId: reqScopeKey === scopeB ? 'resp-beta-1' : 'resp-alpha-1',
+              definitionVersion: RESPONDENT_DEFINITION.version,
+              responseHash: digest,
+            },
+          ],
+          valueDigest: digest,
+          none: false,
+          pinned: false,
+        });
+      }
+      if (req.method === 'GET' && path === '/runtime/forms/respondent') {
+        return jsonResponse({ form_id: 'respondent', form_version_id: 'fv-resp-1' });
+      }
+      return problemResponse(404, 'not found');
+    });
+
+    const fixture = await createFixture({ catalogSourceMode: 'response', singletonSubject: true });
+    const responseSelector = new HttpResponseSelector({
+      baseUrl: 'https://api.example.test',
+      scopeKey: parseScopeKey(scopeA),
+      scopeKeys: { [scopeA]: parseScopeKey(scopeA), [scopeB]: parseScopeKey(scopeB) },
+      fetchImpl: fetch,
+    });
+    const draftPort = new HttpDraftPort({
+      baseUrl: 'https://api.example.test',
+      defaultScopeKey: parseScopeKey(scopeA),
+      scopeKeys: { [scopeA]: parseScopeKey(scopeA), [scopeB]: parseScopeKey(scopeB) },
+      fetchImpl: fetch,
+      resolveForm: async () => ({ formId: 'respondent', formVersionId: 'fv-resp-1' }),
+    });
+    const grantedSpaces = new HttpGrantedSpacesAdapter({
+      baseUrl: 'https://api.example.test',
+      fetchImpl: fetch,
+    });
+    const wiredComposition: Composition = {
+      ...fixture.composition,
+      responseSelector,
+      draftPort,
+      grantedSpaces,
+    };
+
+    window.history.replaceState({}, '', '/apply');
+    const first = render(
+      <VerifiedRespondentSurface
+        bundleConfig={bundleConfig}
+        composition={wiredComposition}
+        formCompositionFactory={fixture.formCompositionFactory}
+        config={publicPortalProfile}
+        preferredLocales={['en']}
+      />,
+    );
+
+    const spaceSelect = (await screen.findByRole(
+      'combobox',
+      { name: /Workspace space/i },
+      { timeout: 10000 },
+    )) as HTMLSelectElement;
+    expect(spaceSelect.value).toBe(scopeA);
+
+    await waitFor(
+      () => {
+        expect(
+          (screen.getByRole('textbox', { name: /Full name/ }) as HTMLInputElement).value,
+        ).toBe('Grace Hopper (Alpha)');
+      },
+      { timeout: 10000 },
+    );
+
+    fireEvent.change(spaceSelect, { target: { value: scopeB } });
+    await waitFor(() => {
+      expect(window.location.search).toBe(`?space=${scopeB}`);
+    });
+
+    await waitFor(
+      () => {
+        expect(
+          (screen.getByRole('textbox', { name: /Full name/ }) as HTMLInputElement).value,
+        ).toBe('Grace Hopper (Beta)');
+      },
+      { timeout: 10000 },
+    );
+
+    // Fill only the other required fields so Full name proves it stayed prefilled from responseSelector (scopeB).
+    fireEvent.change(screen.getByRole('textbox', { name: /Email address/ }), {
+      target: { value: 'grace@example.test' },
+    });
+    fireEvent.change(screen.getByRole('combobox', { name: /Preferred contact method/ }), {
+      target: { value: 'email' },
+    });
+    fireEvent.change(screen.getAllByRole('textbox', { name: /Member name/ })[0]!, {
+      target: { value: 'Grace Hopper (Beta)' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+
+    await screen.findByRole('heading', { name: 'Your receipt', level: 1 });
+    expect(window.location.pathname).toBe('/receipt/CASE-301');
+    expect(window.location.search).toBe(`?space=${scopeB}`);
+    expect(JSON.stringify(fixture.submit.mock.calls.at(-1)?.[0])).toContain(
+      'Grace Hopper (Beta)',
+    );
+
+    const receiptRegion = await screen.findByRole('region', { name: 'Submission receipt' });
+    expect(await within(receiptRegion).findByText('CASE-301')).toBeDefined();
+    expect(await within(receiptRegion).findByText('accepted')).toBeDefined();
+
+    const selectCalls = requests.filter((r) => new URL(r.url).pathname === '/responses/select');
+    expect(selectCalls).toHaveLength(2);
+    expect(selectCalls[0]?.headers.get('x-stack-scope-key')).toBe(scopeA);
+    expect(selectCalls[0]?.body).toMatchObject({
+      kind: 'catalog',
+      sourceRef: 'response:prefill',
+    });
+    expect(selectCalls[1]?.headers.get('x-stack-scope-key')).toBe(scopeB);
+    expect(selectCalls[1]?.body).toMatchObject({
+      kind: 'catalog',
+      sourceRef: 'response:prefill',
+    });
+
+    first.unmount();
+
+    // Deep-link/reload on ?space=scopeB must initialize directly in scopeB without snapping back to scopeA.
+    const countBeforeDeepLink = requests.filter((r) => new URL(r.url).pathname === '/responses/select').length;
+    window.history.replaceState({}, '', `/apply?space=${scopeB}`);
+    const deepLinked = render(
+      <VerifiedRespondentSurface
+        bundleConfig={bundleConfig}
+        composition={wiredComposition}
+        formCompositionFactory={fixture.formCompositionFactory}
+        config={publicPortalProfile}
+        preferredLocales={['en']}
+      />,
+    );
+    const deepLinkedSelect = (await screen.findByRole(
+      'combobox',
+      { name: /Workspace space/i },
+      { timeout: 10000 },
+    )) as HTMLSelectElement;
+    expect(deepLinkedSelect.value).toBe(scopeB);
+    expect(window.location.search).toBe(`?space=${scopeB}`);
+    await waitFor(
+      () => {
+        expect(
+          (screen.getByRole('textbox', { name: /Full name/ }) as HTMLInputElement).value,
+        ).toBe('Grace Hopper (Beta)');
+      },
+      { timeout: 10000 },
+    );
+    const deepLinkCalls = requests
+      .filter((r) => new URL(r.url).pathname === '/responses/select')
+      .slice(countBeforeDeepLink);
+    expect(deepLinkCalls).toHaveLength(1);
+    expect(deepLinkCalls[0]?.headers.get('x-stack-scope-key')).toBe(scopeB);
+    deepLinked.unmount();
+
+    // Verify unauthorized non-response source is refused fail-closed even with responseSelector wired.
+    const countBeforeUnauthorized = requests.filter((r) => new URL(r.url).pathname === '/responses/select').length;
+    const unauthorizedFixture = await createFixture({ catalogSourceMode: 'unauthorized', singletonSubject: true });
+    const unauthorizedComposition: Composition = {
+      ...unauthorizedFixture.composition,
+      responseSelector,
+      draftPort,
+      grantedSpaces,
+    };
+    window.history.replaceState({}, '', `/apply?space=${scopeB}`);
+    render(
+      <VerifiedRespondentSurface
+        bundleConfig={bundleConfig}
+        composition={unauthorizedComposition}
+        formCompositionFactory={unauthorizedFixture.formCompositionFactory}
+        config={publicPortalProfile}
+        preferredLocales={['en']}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(document.querySelector('[data-admission-status="failure"]')).not.toBeNull();
+    });
+    expect(screen.queryByRole('textbox', { name: /Full name/ })).toBeNull();
+    expect(requests.filter((r) => new URL(r.url).pathname === '/responses/select')).toHaveLength(
+      countBeforeUnauthorized,
+    );
+  });
+
+  it('keeps grantedSpaces undefined on anonymous createRespondentSurfaceComposition, uses target Definition URL for anonymous sessions, and navigates cleanly to /receipt/{caseRef}', async () => {
+    const scopeKey = parseScopeKey('3'.repeat(64));
+    const { fetch, requests } = recordingFetch((req) => {
+      const path = new URL(req.url).pathname;
+      if (req.method === 'GET' && path === '/spaces') {
+        return problemResponse(401, 'unauthorized');
+      }
+      if (req.method === 'POST' && path === '/runtime/forms/demo-intake/sessions/anonymous') {
+        return jsonResponse({
+          session_id: 'sess-resp-1',
+          session_token: 'tok-resp-anon',
+          subject_ref: 'anon:resp-1',
+          form_id: 'demo-intake',
+          expires_at: new Date(Date.now() + 3600_000).toISOString(),
+        });
+      }
+      if (req.method === 'GET' && path === '/runtime/forms/demo-intake') {
+        return jsonResponse({
+          form_id: 'demo-intake',
+          form_version_id: 'fv-demo-1',
+        });
+      }
+      if (req.method === 'POST' && path === '/runtime/forms/demo-intake/drafts') {
+        return problemResponse(404, 'absent');
+      }
+      return problemResponse(404, 'not found');
+    });
+
+    const anonBundleConfig: RespondentSurfaceBundleConfig = {
+      ...bundleConfig,
+      verification: {
+        ...bundleConfig.verification,
+        keys: [
+          {
+            kid: bundleConfig.verification.keys[0]!.kid,
+            publicKey: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+          },
+        ],
+      },
+    };
+    const anonConfig = resolveActiveConfig(publicPortalProfile, {
+      formspecServerUrl: 'https://api.example.test',
+      scopeKey,
+      surfaceBundle: anonBundleConfig,
+    });
+    const { composition: builtAnonComposition } = createRespondentSurfaceComposition(anonConfig, {
+      fetchImpl: fetch,
+    });
+    expect(builtAnonComposition.grantedSpaces).toBeUndefined();
+
+    await expect(
+      builtAnonComposition.draftPort!.load(
+        {
+          scope: scopeKey,
+          definitionUrl: RESPONDENT_DEFINITION.url,
+        },
+        RESPONDENT_DEFINITION.version,
+      ),
+    ).resolves.toEqual({ status: 'absent' });
+    expect(requests.some((r) => new URL(r.url).pathname === '/spaces')).toBe(false);
+    expect(
+      requests.some((r) => new URL(r.url).pathname === '/runtime/forms/demo-intake/sessions/anonymous'),
+    ).toBe(true);
+    expect(
+      requests.some((r) => new URL(r.url).pathname.includes('api.example.test')),
+    ).toBe(false);
+
+    const fixture = await createFixture({ singletonSubject: true });
+    const wiredAnonComposition: Composition = {
+      ...fixture.composition,
+      draftPort: builtAnonComposition.draftPort,
+      responseSelector: builtAnonComposition.responseSelector,
+      grantedSpaces: builtAnonComposition.grantedSpaces,
+    };
+
+    window.history.replaceState({}, '', '/apply');
+    render(
+      <VerifiedRespondentSurface
+        bundleConfig={bundleConfig}
+        composition={wiredAnonComposition}
+        formCompositionFactory={fixture.formCompositionFactory}
+        config={anonConfig}
+        preferredLocales={['en']}
+      />,
+    );
+
+    await screen.findByRole('textbox', { name: /Full name/ }, { timeout: 10000 });
+    expect(screen.queryByRole('combobox', { name: /Workspace space/i })).toBeNull();
+    fillRequiredForm('Katherine Johnson');
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+
+    await screen.findByRole('heading', { name: 'Your receipt', level: 1 });
+    expect(window.location.pathname).toBe('/receipt/CASE-301');
+    expect(await screen.findByText('CASE-301')).toBeDefined();
+    expect(await screen.findByText('accepted')).toBeDefined();
+  });
 });
 
 interface FixtureOptions {
@@ -301,6 +616,7 @@ interface FixtureOptions {
   readonly appLocaleVersion?: '2.0' | '2.1';
   readonly singletonSubject?: boolean;
   readonly keyedSubject?: boolean;
+  readonly catalogSourceMode?: 'default' | 'response' | 'unauthorized';
 }
 
 interface Fixture {
@@ -485,7 +801,7 @@ function verifiedResult(
   };
 }
 
-function signedPayload({ appLocaleVersion = '2.1', singletonSubject, keyedSubject }: FixtureOptions): SurfaceBundleSignedPayloadV1 {
+function signedPayload({ appLocaleVersion = '2.1', singletonSubject, keyedSubject, catalogSourceMode }: FixtureOptions): SurfaceBundleSignedPayloadV1 {
   const shellKeys = appLocaleVersion === '2.0'
     ? locale20Schema.$defs.SurfaceShellStringKey.enum
     : SURFACE_STRING_KEYS.map((key) => `${SURFACE_LOCALE_KEY_PREFIX}${key}`);
@@ -589,6 +905,9 @@ function signedPayload({ appLocaleVersion = '2.1', singletonSubject, keyedSubjec
               binding: {
                 definitionRef: RESPONDENT_DEFINITION.url,
                 ...(keyedSubject && { subjectKeys: { year: 'year' } }),
+                ...(catalogSourceMode === 'response' && {
+                  initialData: { catalogRef: DATA, sourceRef: 'response:prefill' },
+                }),
               },
             }],
             transitions: [{
@@ -625,51 +944,125 @@ function signedPayload({ appLocaleVersion = '2.1', singletonSubject, keyedSubjec
         $formspecDataSources: '1.0',
         id: DATA,
         version: '1.0.0',
-        sources: [{
-          id: 'resource:receipt',
-          kind: 'document-resource',
-          owner: 'host',
-          scope: 'route',
-          availability: {
-            level: 'slot',
-            surfaceRef: SURFACE,
-            routeRef: 'receipt',
-            slotId: 'receipt-panel',
-          },
-          runtime: {
-            delivery: 'snapshot',
-            cache: { mode: 'none' },
-            authorizationBoundary: 'host',
-            failureMode: 'block-render',
-            provenance: {
-              kind: 'document-resource',
-              source: RESOURCE,
+        sources: [
+          {
+            id: 'resource:receipt',
+            kind: 'document-resource',
+            owner: 'host',
+            scope: 'route',
+            availability: {
+              level: 'slot',
+              surfaceRef: SURFACE,
+              routeRef: 'receipt',
+              slotId: 'receipt-panel',
             },
-          },
-          schema: {
-            type: 'object',
-            required: ['caseRef', 'facts'],
-            additionalProperties: false,
-            properties: {
-              caseRef: { type: 'string' },
-              receiptId: { type: 'string' },
-              submittedAt: { type: 'string' },
-              fingerprint: { type: 'string' },
-              facts: {
-                type: 'array',
-                items: {
-                  type: 'object',
-                  required: ['label', 'value'],
-                  additionalProperties: false,
-                  properties: {
-                    label: { type: 'string' },
-                    value: { type: 'string' },
+            runtime: {
+              delivery: 'snapshot',
+              cache: { mode: 'none' },
+              authorizationBoundary: 'host',
+              failureMode: 'block-render',
+              provenance: {
+                kind: 'document-resource',
+                source: RESOURCE,
+              },
+            },
+            schema: {
+              type: 'object',
+              required: ['caseRef', 'facts'],
+              additionalProperties: false,
+              properties: {
+                caseRef: { type: 'string' },
+                receiptId: { type: 'string' },
+                submittedAt: { type: 'string' },
+                fingerprint: { type: 'string' },
+                facts: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    required: ['label', 'value'],
+                    additionalProperties: false,
+                    properties: {
+                      label: { type: 'string' },
+                      value: { type: 'string' },
+                    },
                   },
                 },
               },
             },
           },
-        }],
+          ...(catalogSourceMode === 'response'
+            ? [{
+                id: 'response:prefill',
+                kind: 'definition-response',
+                owner: 'formspec',
+                scope: 'definition',
+                availability: {
+                  level: 'slot',
+                  surfaceRef: SURFACE,
+                  routeRef: 'apply',
+                  slotId: 'form',
+                },
+                runtime: {
+                  delivery: 'snapshot',
+                  cache: { mode: 'none' },
+                  authorizationBoundary: 'formspec-session',
+                  failureMode: 'block-render',
+                  provenance: {
+                    kind: 'definition-response',
+                    source: 'formspec-server',
+                  },
+                },
+                responseSelection: {
+                  definition: { url: RESPONDENT_DEFINITION.url },
+                  subject: [],
+                  status: 'completed',
+                  cardinality: 'latest',
+                  whenNone: 'empty',
+                  pin: 'none',
+                },
+                schema: {
+                  type: 'object',
+                  required: ['applicant'],
+                  additionalProperties: false,
+                  properties: {
+                    applicant: {
+                      type: 'object',
+                      required: ['fullName'],
+                      additionalProperties: false,
+                      properties: {
+                        fullName: { type: 'string' },
+                      },
+                    },
+                  },
+                },
+              }]
+            : []),
+          ...(catalogSourceMode === 'unauthorized'
+            ? [{
+                id: 'resource:unauthorized',
+                kind: 'document-resource',
+                owner: 'host',
+                scope: 'route',
+                availability: {
+                  level: 'slot',
+                  surfaceRef: SURFACE,
+                  routeRef: 'receipt',
+                  slotId: 'receipt-panel',
+                },
+                runtime: {
+                  delivery: 'snapshot',
+                  cache: { mode: 'none' },
+                  authorizationBoundary: 'host',
+                  failureMode: 'block-render',
+                  provenance: {
+                    kind: 'document-resource',
+                    source: 'https://unauthorized.example.test/foreign-receipt',
+                  },
+                },
+                schema: { type: 'object' },
+              }]
+            : []),
+        ],
       },
       [LOCALE]: {
         $formspecLocale: appLocaleVersion,

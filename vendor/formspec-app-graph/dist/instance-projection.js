@@ -2,10 +2,74 @@
 import { exactDefinitionResolution } from './data-sources.js';
 import { diagnosticSourceForHandle } from './report.js';
 import { escapeJsonPointerToken, handlesByKind, ownProp, record, recordArray, stringProp } from './surface-widgets.js';
-function definitionsForUrl(context, url) {
+function canonicalJson(value) {
+    if (value === null || typeof value !== 'object') {
+        return JSON.stringify(value) ?? 'null';
+    }
+    if (Array.isArray(value)) {
+        return `[${value.map((item) => canonicalJson(item)).join(',')}]`;
+    }
+    const obj = value;
+    const keys = Object.keys(obj)
+        .filter((key) => obj[key] !== undefined)
+        .sort();
+    return `{${keys.map((key) => `${JSON.stringify(key)}:${canonicalJson(obj[key])}`).join(',')}}`;
+}
+function definitionContentKey(document) {
+    const version = stringProp(record(document), 'version');
+    const versionTag = version === undefined ? 'none' : `ver:${version}`;
+    return `${versionTag}\0${canonicalJson(document)}`;
+}
+function upstreamDefinitionsForUrl(context, url) {
     if (url === undefined)
         return [];
-    return handlesByKind(context.handles, 'definition').filter((handle) => handle.ref?.url === url && stringProp(record(handle.document), 'url') === url);
+    const loaded = handlesByKind(context.handles, 'definition').filter((handle) => handle.ref?.url === url && stringProp(record(handle.document), 'url') === url);
+    const seenCanonical = new Set();
+    const result = loaded.map((handle) => {
+        seenCanonical.add(definitionContentKey(handle.document));
+        return { document: handle.document, handle };
+    });
+    const historical = context.hostEvidence?.historicalDefinitions;
+    if (historical?.status === 'available') {
+        for (const def of historical.definitions) {
+            const rec = record(def);
+            if (stringProp(rec, 'url') !== url)
+                continue;
+            const key = definitionContentKey(def);
+            if (seenCanonical.has(key))
+                continue;
+            seenCanonical.add(key);
+            result.push({ document: def });
+        }
+    }
+    return result;
+}
+function mappingDocumentsForContext(context) {
+    return handlesByKind(context.handles, 'mapping').flatMap((handle) => {
+        const url = handle.ref?.url;
+        return handle.status === 'loaded' && typeof url === 'string' && url.length > 0 && handle.document !== undefined
+            ? [{ url, document: handle.document }]
+            : [];
+    });
+}
+function historicalUnavailableDiagnostic(context, handle, pointer, targetUrlValue) {
+    const historical = context.hostEvidence?.historicalDefinitions;
+    if (historical?.status !== 'unavailable')
+        return [];
+    const details = {};
+    if (historical.reason !== undefined)
+        details.reason = historical.reason;
+    if (targetUrlValue !== undefined)
+        details.targetUrl = targetUrlValue;
+    return [{
+            code: 'APP-GRAPH-HISTORICAL-DEFINITIONS-UNAVAILABLE',
+            severity: 'error',
+            phase: 'cross-artifact',
+            origin: 'app-graph-validator',
+            message: 'Historical upstream Definition versions could not be loaded to verify compatibility.',
+            primarySource: diagnosticSourceForHandle(handle, pointer),
+            ...(Object.keys(details).length > 0 ? { details } : {}),
+        }];
 }
 function targetUrl(selection) {
     return stringProp(record(ownProp(selection, 'definition')), 'url');
@@ -20,16 +84,25 @@ function missingProjectionCheck(handle, pointer) {
         primarySource: diagnosticSourceForHandle(handle, pointer),
     };
 }
-function projectionDiagnostics(lint, consumer, pointer, source, projectionConsumer, upstream) {
-    const { instanceProjectionDiagnostics } = lint(source, {
-        upstreamDefinitions: upstream.map((handle) => handle.document),
+function projectionDiagnostics(lint, context, consumer, pointer, source, projectionConsumer, upstream) {
+    const lintContext = {
+        upstreamDefinitions: upstream.map((entry) => entry.document),
         projectionConsumer,
-    });
+    };
+    const mappingUrl = stringProp(record(ownProp(source, 'responseSelection')), 'mapping');
+    if (mappingUrl !== undefined) {
+        lintContext.mappingDocuments = mappingDocumentsForContext(context);
+    }
+    const { instanceProjectionDiagnostics } = lint(source, lintContext);
     if (!instanceProjectionDiagnostics) {
         return [missingProjectionCheck(consumer, pointer)];
     }
     return instanceProjectionDiagnostics.map((finding) => {
-        const identified = finding.upstreamVersion === null ? [] : upstream.filter((handle) => stringProp(record(handle.document), 'version') === finding.upstreamVersion);
+        const identified = finding.upstreamVersion === null
+            ? []
+            : upstream.flatMap((entry) => entry.handle && stringProp(record(entry.document), 'version') === finding.upstreamVersion
+                ? [entry.handle]
+                : []);
         const upstreamPointer = finding.jsonPointer.startsWith('/schema') ? '/items' : '';
         return {
             code: finding.code,
@@ -120,29 +193,43 @@ export function missingResponseProjectionChecks(handles) {
 export function responseProjectionDiagnostics(lint, context, handle) {
     return projectionSources(handle).flatMap(({ source, pointer, name }) => {
         if (name !== undefined) {
-            const upstream = definitionsForUrl(context, targetUrl(record(ownProp(source, 'response'))));
-            return projectionDiagnostics(lint, handle, pointer, source, { kind: 'instance', definition: handle.document, name }, upstream);
+            const url = targetUrl(record(ownProp(source, 'response')));
+            const upstream = upstreamDefinitionsForUrl(context, url);
+            return [
+                ...historicalUnavailableDiagnostic(context, handle, pointer, url),
+                ...projectionDiagnostics(lint, context, handle, pointer, source, { kind: 'instance', definition: handle.document, name }, upstream),
+            ];
         }
-        let upstream;
         if (isDraft(source)) {
             const ref = stringProp(source, 'definitionRef');
             const resolved = ref === undefined ? undefined : exactDefinitionResolution(context, ref).definition;
             if (!resolved)
                 return [];
-            upstream = [resolved];
+            const seen = new Set();
+            return catalogConsumers(context, handle, source).flatMap((consumer) => projectionDiagnostics(lint, context, handle, pointer, source, consumer, [{ document: resolved.document, handle: resolved }]).filter((finding) => {
+                const identity = JSON.stringify([
+                    finding.code, finding.primarySource?.jsonPointer, finding.details?.upstreamVersion, finding.message,
+                ]);
+                if (seen.has(identity))
+                    return false;
+                seen.add(identity);
+                return true;
+            }));
         }
-        else {
-            upstream = definitionsForUrl(context, targetUrl(record(ownProp(source, 'responseSelection'))));
-        }
+        const url = targetUrl(record(ownProp(source, 'responseSelection')));
+        const upstream = upstreamDefinitionsForUrl(context, url);
         const seen = new Set();
-        return catalogConsumers(context, handle, source).flatMap((consumer) => projectionDiagnostics(lint, handle, pointer, source, consumer, upstream).filter((finding) => {
-            const identity = JSON.stringify([
-                finding.code, finding.primarySource?.jsonPointer, finding.details?.upstreamVersion, finding.message,
-            ]);
-            if (seen.has(identity))
-                return false;
-            seen.add(identity);
-            return true;
-        }));
+        return [
+            ...historicalUnavailableDiagnostic(context, handle, pointer, url),
+            ...catalogConsumers(context, handle, source).flatMap((consumer) => projectionDiagnostics(lint, context, handle, pointer, source, consumer, upstream).filter((finding) => {
+                const identity = JSON.stringify([
+                    finding.code, finding.primarySource?.jsonPointer, finding.details?.upstreamVersion, finding.message,
+                ]);
+                if (seen.has(identity))
+                    return false;
+                seen.add(identity);
+                return true;
+            })),
+        ];
     });
 }

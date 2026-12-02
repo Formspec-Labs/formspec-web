@@ -228,9 +228,9 @@ export function analyzeExpressionInDefinition(definition, expression, registryDo
     return { ...result, errors: result.errors.map(error => normalizeFelAnalysisError(expression, error)) };
 }
 /** Check an instance or catalog source against every eligible upstream Definition. */
-export function checkInstanceProjection(source, projectionConsumer, upstreamDefinitions) {
+export function checkInstanceProjection(source, projectionConsumer, upstreamDefinitions, mappingDocuments) {
     assertWasmToolsReadySync();
-    return JSON.parse(wasmTools().checkResponseProjection(JSON.stringify(source), JSON.stringify(projectionConsumer), JSON.stringify(upstreamDefinitions)));
+    return JSON.parse(wasmTools().checkResponseProjection(JSON.stringify(source), JSON.stringify(projectionConsumer), JSON.stringify(upstreamDefinitions), mappingDocuments === undefined ? undefined : JSON.stringify(mappingDocuments)));
 }
 /** Lint a Formspec document, or check a response projection when given upstream Definitions. */
 export function wasmLintDocument(doc, options) {
@@ -238,7 +238,7 @@ export function wasmLintDocument(doc, options) {
         if (options.projectionConsumer === undefined) {
             throw new TypeError('Projection checks require the receiving form and binding, or null for a widget.');
         }
-        const instanceProjectionDiagnostics = checkInstanceProjection(doc, options.projectionConsumer, options.upstreamDefinitions);
+        const instanceProjectionDiagnostics = checkInstanceProjection(doc, options.projectionConsumer, options.upstreamDefinitions, options.mappingDocuments);
         return { documentType: null, valid: instanceProjectionDiagnostics.length === 0, diagnostics: [], instanceProjectionDiagnostics };
     }
     assertWasmToolsReadySync();

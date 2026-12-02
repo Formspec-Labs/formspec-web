@@ -10,6 +10,16 @@ import { bindPackageDefinitionSource } from './package-definition-source.ts';
 import { HttpAttachmentStore } from '../adapters/http/attachment-store.ts';
 import { publishedDefinitionDraftStore } from '../adapters/composing/published-definition-draft-store.ts';
 import { createHttpAdapterCohort } from '../adapters/http/cohort.ts';
+import {
+  HttpDraftPort,
+  HttpResponseSelector,
+  type FormTargetResolver,
+  type ResolvedFormTarget,
+} from '../adapters/http/draft-port.ts';
+import { HttpGrantedSpacesAdapter } from '../adapters/http/granted-spaces.ts';
+import { HttpClient, type FetchLike } from '../adapters/http/http-client.ts';
+import { isRecord } from '../shared/is-record.ts';
+import { parseScopeKey, type ScopeKey } from '../shared/scope-key.ts';
 import { createBrowserDraftResumeMetadataStore } from '../adapters/browser/draft-resume-metadata.ts';
 import { PinnedPackageDefinitionSource } from '../adapters/package/pinned-package-definition-source.ts';
 import { defaultFormIdResolver } from '../adapters/http/form-id.ts';
@@ -87,6 +97,12 @@ export interface DefaultCompositionOptions {
   ownedDraftResume?: OwnedDraftResumeSelection;
   initialDataSources?: NativeInitialDataSourceFactory;
   hostEvents?: readonly NativeHostEventCapability[];
+  /** Optional form target resolver for `HttpDraftPort`; defaults to `/runtime/forms/{formId}` lookup. */
+  resolveFormTarget?: FormTargetResolver;
+  /** Optional map of Surface scope labels to 64-hex scope keys for multi-scope draft/selection reads. */
+  scopeKeys?: Readonly<Record<string, ScopeKey>>;
+  /** Optional injected fetch implementation for HTTP adapters. */
+  fetchImpl?: FetchLike;
 }
 
 export function createDefaultComposition(
@@ -119,6 +135,7 @@ export function createDefaultComposition(
   const baseHttpConfig = {
     baseUrl: serverUrl,
     scopeKey: config.scopeKey,
+    ...(options.fetchImpl ? { fetchImpl: options.fetchImpl } : {}),
   };
   const initialDefinitionUrl = requiredInitialDefinitionUrl(options.initialDefinitionUrl);
   const packageSource = options.packageUrl ? new PinnedPackageDefinitionSource(options.packageUrl) : undefined;
@@ -163,11 +180,45 @@ export function createDefaultComposition(
     if (!token) throw new Error('Selected OIDC session is unavailable');
     return token;
   } : identityBinding.accessToken;
+  const effectiveDraftAccessToken =
+    accessToken ??
+    (async () => (await anonymousSessions.sessionForForm(initialDefinitionUrl)).sessionToken);
   const httpConfig = accessToken
     ? { ...baseHttpConfig, accessToken }
     : baseHttpConfig;
-  const { draftStore, submitTransport } = createHttpAdapterCohort({
+  const resolveForm = options.resolveFormTarget ?? createRuntimeFormTargetResolver({
+    baseUrl: serverUrl,
+    defaultScopeKey: config.scopeKey,
+    scopeKeys: options.scopeKeys,
+    accessToken: effectiveDraftAccessToken,
+    fetchImpl: options.fetchImpl,
+    formIdResolver: packageFormIdResolver ?? defaultFormIdResolver,
+  });
+  const sharedDraftPort = new HttpDraftPort({
+    baseUrl: serverUrl,
+    defaultScopeKey: config.scopeKey,
+    ...(options.scopeKeys ? { scopeKeys: options.scopeKeys } : {}),
+    resolveForm,
+    accessToken: () => effectiveDraftAccessToken(),
+    ...(options.fetchImpl ? { fetchImpl: options.fetchImpl } : {}),
+  });
+  const responseSelector = new HttpResponseSelector({
+    baseUrl: serverUrl,
+    scopeKey: config.scopeKey,
+    ...(options.scopeKeys ? { scopeKeys: options.scopeKeys } : {}),
+    accessToken: effectiveDraftAccessToken,
+    ...(options.fetchImpl ? { fetchImpl: options.fetchImpl } : {}),
+  });
+  const grantedSpaces = accessToken
+    ? new HttpGrantedSpacesAdapter({
+        baseUrl: serverUrl,
+        accessToken,
+        ...(options.fetchImpl ? { fetchImpl: options.fetchImpl } : {}),
+      })
+    : undefined;
+  const { draftStore, draftPort, submitTransport } = createHttpAdapterCohort({
     ...httpConfig,
+    draftPort: sharedDraftPort,
     anonymousSessions,
     resumeMetadata,
     ...(packageFormIdResolver ? { formIdResolver: packageFormIdResolver } : {}),
@@ -202,6 +253,9 @@ export function createDefaultComposition(
         () => source.getDefinition(),
         () => new HttpDefinitionSource(httpConfig).getDefinition(initialDefinitionUrl),
       ),
+      draftPort,
+      responseSelector,
+      ...(grantedSpaces ? { grantedSpaces } : {}),
       submitTransport,
     });
   }
@@ -227,6 +281,9 @@ export function createDefaultComposition(
     surfaceBundleSource: unavailableSurfaceBundleSource(),
     surfaceBundleVerifier: unavailableSurfaceBundleVerifier(),
     draftStore,
+    draftPort,
+    responseSelector,
+    ...(grantedSpaces ? { grantedSpaces } : {}),
     submitTransport,
     identityProvider: identityBinding.provider,
     browserAuthSession: identityBinding.browserAuthSession,
@@ -429,4 +486,52 @@ function identityProviderFor(
 function requiredInitialDefinitionUrl(value: string | undefined): string {
   if (typeof value !== 'string' || !value.trim()) throw new Error('Form composition requires an explicit initialDefinitionUrl');
   return value;
+}
+
+function createRuntimeFormTargetResolver(input: {
+  readonly baseUrl: string;
+  readonly defaultScopeKey?: ScopeKey;
+  readonly scopeKeys?: Readonly<Record<string, ScopeKey>>;
+  readonly accessToken?: () => Promise<string | undefined> | string | undefined;
+  readonly fetchImpl?: FetchLike;
+  readonly formIdResolver: (url: string, version?: string) => string;
+}): FormTargetResolver {
+  const cache = new Map<string, ResolvedFormTarget>();
+  return async (scope, definitionUrl, definitionVersion) => {
+    const cacheKey = `${scope}\0${definitionUrl}\0${definitionVersion ?? ''}`;
+    const cached = cache.get(cacheKey);
+    if (cached) return cached;
+    const formId = input.formIdResolver(definitionUrl, definitionVersion);
+    let scopeKey: ScopeKey | undefined;
+    if (input.scopeKeys && Object.hasOwn(input.scopeKeys, scope)) {
+      scopeKey = parseScopeKey(input.scopeKeys[scope]);
+    } else if (/^[0-9a-f]{64}$/.test(scope)) {
+      scopeKey = parseScopeKey(scope);
+    } else if (input.scopeKeys && Object.keys(input.scopeKeys).length > 0) {
+      throw new Error(`Scope "${scope}" is outside the configured scope boundary`);
+    } else {
+      scopeKey = input.defaultScopeKey;
+    }
+    const client = new HttpClient({
+      baseUrl: input.baseUrl,
+      scopeKey,
+      accessToken: input.accessToken,
+      fetchImpl: input.fetchImpl,
+    });
+    const payload = await client.getJson<unknown>(`/runtime/forms/${encodeURIComponent(formId)}`);
+    if (
+      !isRecord(payload) ||
+      typeof payload.form_id !== 'string' ||
+      typeof payload.form_version_id !== 'string' ||
+      !payload.form_version_id.trim()
+    ) {
+      throw new Error(`Published form target unavailable for ${definitionUrl}`);
+    }
+    const target: ResolvedFormTarget = {
+      formId: payload.form_id,
+      formVersionId: payload.form_version_id,
+    };
+    cache.set(cacheKey, target);
+    return target;
+  };
 }

@@ -18,6 +18,8 @@ import type { NativePackageSigningConfig } from '../config/native-package-signin
 import type { FormspecWebConfig } from '../config/types.ts';
 import { PinnedPackageDefinitionSource } from '../adapters/package/pinned-package-definition-source.ts';
 import { HttpDefinitionSource } from '../adapters/http/definition-source.ts';
+import { HttpResponseSelector } from '../adapters/http/draft-port.ts';
+import { HttpGrantedSpacesAdapter } from '../adapters/http/granted-spaces.ts';
 import { HttpClient } from '../adapters/http/http-client.ts';
 import { readApplicationLifecycleCapabilities } from '../adapters/http/application-lifecycle.ts';
 import { createHttpAdapterCohort } from '../adapters/http/cohort.ts';
@@ -241,15 +243,29 @@ async function loadQualifiedNativePackage(config: FormspecWebConfig, options: Na
   }, ...(cohort.draftStore.resumeState ? { resumeState: async (key: DraftKey, selection: NonNullable<NativePackageCompositionOptions['ownedDraftResume']>, assertCurrent: () => void) => {
     const state = await cohort.draftStore.resumeState!(key, selection, assertCurrent); rememberOwnedState(state); return state;
   } } : {}) };
+  const anonymousAccessToken = async () =>
+    (await anonymousSessions!.sessionForForm(definition.url, definition.version)).sessionToken;
   const attachmentStore = new HttpAttachmentStore({ ...base, formId: publication.form_id,
     maxUploadBytes: adapter!.attachments?.maxUploadBytes,
     ...(taskCohort ? { taskBinding: { draftId: taskCohort.launched.draft_id, fieldPaths: taskPins!.attachmentFieldPaths,
       lifetime: { signal: authLifetime.signal, assertCurrent: taskCurrent } } } : {}),
-    accessToken: ownedAccessToken
-      ?? (async () => (await anonymousSessions!.sessionForForm(definition.url, definition.version)).sessionToken) });
+    accessToken: ownedAccessToken ?? anonymousAccessToken });
+  const responseSelector = new HttpResponseSelector({
+    baseUrl: base.baseUrl,
+    scopeKey: base.scopeKey,
+    accessToken: ownedAccessToken ?? anonymousAccessToken,
+  });
+  const grantedSpaces = ownedAccessToken
+    ? new HttpGrantedSpacesAdapter({
+        baseUrl: base.baseUrl,
+        accessToken: ownedAccessToken,
+      })
+    : undefined;
   const composition = freezeComposition({ ...deferred, nativePackageRespondent: undefined,
     definitionSource: bindPackageDefinitionSource(source, [options.initialDefinitionUrl, definition.url]),
-    draftStore, submitTransport: cohort.submitTransport, responseSigning: signing, attachmentStore,
+    draftStore, draftPort: cohort.draftPort, responseSelector,
+    ...(grantedSpaces ? { grantedSpaces } : {}),
+    submitTransport: cohort.submitTransport, responseSigning: signing, attachmentStore,
     instanceCapabilities: { ...deferred.instanceCapabilities, fileUpload: 'available' as const } });
   const registryEntries = flattenRegistryEntries(resolved.registries);
   if (registryEntries.diagnostics.length) throw new Error('Native Registry entries are ambiguous');

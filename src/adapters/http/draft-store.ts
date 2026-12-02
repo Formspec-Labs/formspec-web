@@ -1,10 +1,15 @@
 import { snapshotWire } from './wire-json.ts';
+import { isRecord } from '../../shared/is-record.ts';
 import { sameResponseDataView } from '../../shared/response-data-view.ts';
 import { assertSynchronousGuard } from '../../shared/synchronous-guard.ts';
 import { ownedDraftResumeSelection } from '../../config/owned-draft-resume.ts';
-import { savedSourceDraftView, type SourceDraftView, type SavedSourceDraftView, type InitializedSourceDraftView } from './source-draft-view.ts';
+import {
+  parseSourceDraftViewWire,
+  savedSourceDraftView,
+  type SavedSourceDraftView,
+  type InitializedSourceDraftView,
+} from './source-draft-view.ts';
 import canonicalize from 'canonicalize';
-import type { components } from '../../api/generated/source-public.d.ts';
 import type {
   DraftKey,
   DraftProgressQueryInput,
@@ -19,10 +24,13 @@ import type {
   RecoveredDraftInitialization,
 } from '../../ports/draft-store.ts';
 import { copyDraftKey, createDraftBindingRegistry, type DraftBindingRegistry } from './draft-binding-registry.ts';
-import { HttpClient, type HttpClientConfig } from './http-client.ts';
+import { HttpDraftPort, type RawHttpResult } from './draft-port.ts';
+import { HttpAdapterError, type HttpClientConfig } from './http-client.ts';
 import { defaultFormIdResolver, type FormIdResolver } from './form-id.ts';
 
 export interface HttpDraftStoreConfig extends HttpClientConfig {
+  /** Shared `@formspec-org/surface` `DraftPort` owning editable draft HTTP transport. */
+  draftPort?: HttpDraftPort;
   formIdResolver?: FormIdResolver;
   formVersionId?: string;
   /** Trusted composition owner, resolved independently of the returned Source view. */
@@ -46,9 +54,10 @@ export interface HttpDraftStoreConfig extends HttpClientConfig {
 export type OwnedDraftView = SavedSourceDraftView;
 
 export class HttpDraftStore implements DraftStore {
+  /** Shared `@formspec-org/surface` `DraftPort` backing editable draft operations. */
+  readonly draftPort: HttpDraftPort;
   readonly readState?: (key: DraftKey, assertCurrent?: () => void) => Promise<DraftReadState | undefined>;
   readonly resumeState?: (key: DraftKey, selection: OwnedDraftResumeSelection, assertCurrent?: () => void) => Promise<DraftResumeState>;
-  private readonly client: HttpClient;
   private readonly requireExistingBinding: boolean;
   private readonly formIdResolver: FormIdResolver;
   private readonly formVersionId?: string;
@@ -64,7 +73,6 @@ export class HttpDraftStore implements DraftStore {
   private retirementGeneration = 0;
 
   constructor(config: HttpDraftStoreConfig) {
-    this.client = new HttpClient(config);
     this.formVersionId = config.formVersionId;
     this.expectedInitializationOwner = config.expectedInitializationOwner;
     this.requireExistingBinding = config.requireExistingBinding === true;
@@ -72,6 +80,17 @@ export class HttpDraftStore implements DraftStore {
     this.anonymousSessionToken = config.anonymousSessionToken;
     this.bindings = config.bindingRegistry ?? createDraftBindingRegistry();
     this.clearAnonymousSession = config.clearAnonymousSession;
+    const accessToken = config.accessToken;
+    this.draftPort = config.draftPort ?? new HttpDraftPort({
+      baseUrl: config.baseUrl,
+      defaultScopeKey: config.scopeKey,
+      fetchImpl: config.fetchImpl,
+      accessToken: typeof accessToken === 'function' ? () => accessToken() : accessToken,
+      resolveForm: (_scope, definitionUrl, definitionVersion) => ({
+        formId: this.formIdResolver(definitionUrl, definitionVersion),
+        formVersionId: this.formVersionId ?? '',
+      }),
+    });
     const qualify = config.qualifyReadState;
     if (qualify) {
       this.readState = (suppliedKey, current = () => {}) => {
@@ -130,26 +149,48 @@ export class HttpDraftStore implements DraftStore {
       const formId = this.formIdResolver(key.formUrl, key.formVersion);
       let versionId = formVersionId ?? this.formVersionId;
       if (!versionId) {
-        const publication = await this.client.getJson<{ form_id: string; form_version_id: string; definition_url: string; definition_version: string }>(
-          `/runtime/forms/${encodeURIComponent(formId)}`);
+        const pubRaw = await this.draftPort.resolvePublicationRaw({
+          formId,
+          assertCurrent: current,
+        });
         current();
-        if (publication.form_id !== formId || publication.definition_url !== key.formUrl
-          || (key.formVersion !== undefined && publication.definition_version !== key.formVersion)
-          || !publication.form_version_id?.trim()) throw new Error('Draft publication differs from its selected Definition');
+        if (pubRaw.status < 200 || pubRaw.status >= 300) {
+          throw httpErrorFromRaw(pubRaw, 'Published form target lookup failed');
+        }
+        const publication = pubRaw.parsed;
+        if (
+          !isRecord(publication) ||
+          publication.form_id !== formId ||
+          publication.definition_url !== key.formUrl ||
+          (key.formVersion !== undefined && publication.definition_version !== key.formVersion) ||
+          typeof publication.form_version_id !== 'string' ||
+          !publication.form_version_id.trim()
+        ) {
+          throw new Error('Draft publication differs from its selected Definition');
+        }
         versionId = publication.form_version_id;
       }
       const token = await this.resolveAnonymousSessionToken(key); current();
       const expectedOwner = await this.initializationOwner(key); current();
-      const draft = existing
-        ? await this.client.getJson<SourceDraftView>(`/drafts/${encodeURIComponent(existing.draftId)}`,
-          { headers: bearerHeaders(token), assertCurrent: current })
-        : await this.client.postJson<SourceDraftView>(`/runtime/forms/${encodeURIComponent(formId)}/drafts`,
-          {
-            form_version_id: versionId,
-            resume_existing: false,
-          } satisfies components['schemas']['InitializeDraftCommand'],
-          { headers: { ...bearerHeaders(token), 'Idempotency-Key': attemptKey! }, assertCurrent: current });
+      const rawDraft = existing
+        ? await this.draftPort.loadDraftViewById({
+            draftId: existing.draftId,
+            tokenOverride: token,
+            assertCurrent: current,
+          })
+        : await this.draftPort.initializeDraftRaw({
+            formId,
+            formVersionId: versionId,
+            resumeExisting: false,
+            idempotencyKey: attemptKey!,
+            tokenOverride: token,
+            assertCurrent: current,
+          });
       current();
+      if (rawDraft.status < 200 || rawDraft.status >= 300) {
+        throw httpErrorFromRaw(rawDraft, 'Draft initialization failed');
+      }
+      const draft = parseSourceDraftViewWire(rawDraft.parsed);
       if (!draft.draft_id?.trim() || !Number.isSafeInteger(draft.draft_version) || draft.draft_version < 1
         || draft.form_version_id !== versionId || draft.subject_ref !== expectedOwner || draft.status !== 'in_progress'
         || typeof draft.is_initialization_only !== 'boolean' || draft.taskDraft !== undefined) {
@@ -194,11 +235,21 @@ export class HttpDraftStore implements DraftStore {
     try {
       const token = await this.resolveAnonymousSessionToken(key);
       current();
-      const view = await this.client.getJson<SourceDraftView>(`/drafts/${encodeURIComponent(binding.draftId)}`, {
-        headers: bearerHeaders(token),
+      const rawRead = await this.draftPort.loadDraftViewById({
+        draftId: binding.draftId,
+        tokenOverride: token,
         assertCurrent: current,
-        successStatuses: [200],
       });
+      if (rawRead.status !== 200) {
+        throw httpErrorFromRaw(rawRead, 'Draft read failed');
+      }
+      if (selection && isRecord(rawRead.parsed) && rawRead.parsed.taskDraft !== undefined) {
+        if (rawRead.parsed.is_initialization_only === true) {
+          throw new Error('Initialized draft differs from retained identity');
+        }
+        throw new Error('Task-owned draft requires its maintained task entry');
+      }
+      const view = parseSourceDraftViewWire(rawRead.parsed);
       current();
       const response = view.canonical_response;
       const assertBindingCurrent = () => {
@@ -276,20 +327,20 @@ export class HttpDraftStore implements DraftStore {
     current();
     if (!existing) throw new Error('Draft must be initialized before Save or Sign');
 
-    const body: components['schemas']['UpdateDraftCommand'] = {
-      draft_state: response.data,
-      canonical_response: response,
-      expected_draft_version: existing.draftVersion,
-      ...(options?.draftSnapshot !== undefined ? { draft_snapshot: snapshotWire(options.draftSnapshot) } : {}),
+    const patchRes = await this.draftPort.saveDraftRevisionRaw({
+      draftId: existing.draftId,
+      responseJson: JSON.stringify(response),
+      draftStateJson: JSON.stringify(response.data),
+      ...(options?.draftSnapshot !== undefined
+        ? { snapshotJson: JSON.stringify(snapshotWire(options.draftSnapshot)) }
+        : {}),
+      ...(existing.draftVersion !== undefined ? { expectedDraftVersion: existing.draftVersion } : {}),
       ...(options?.progressSummary !== undefined
         ? {
-            progress_summary: options.progressSummary === null
+            progressSummary: options.progressSummary === null
               ? null
               : {
-                  sections: options.progressSummary.sections.map((section) => ({
-                    id: section.id,
-                    fields: [...section.fields],
-                  })),
+                  sections: options.progressSummary.sections,
                   progress: snapshotWire({
                     status: options.progressSummary.progress.status,
                     form: { ...options.progressSummary.progress.form },
@@ -300,17 +351,29 @@ export class HttpDraftStore implements DraftStore {
                 },
           }
         : {}),
-      ...(options?.draftFence !== undefined ? { draftFence: { revision: parseDraftFenceRevision(options.draftFence.revision) } } : {}),
-    };
-    const update = await this.client.patchJson<SourceDraftView>(
-      `/drafts/${encodeURIComponent(existing.draftId)}`,
-      body,
-      { headers: bearerHeaders(anonymousSessionToken), assertCurrent: current, assertBeforeDispatch: options?.assertBeforeDispatch },
-    );
+      ...(options?.draftFence !== undefined ? { draftFence: options.draftFence } : {}),
+      tokenOverride: anonymousSessionToken,
+      assertCurrent: current,
+      assertBeforeDispatch: options?.assertBeforeDispatch,
+    });
+    if (patchRes.status < 200 || patchRes.status >= 300) {
+      throw httpErrorFromRaw(patchRes, 'Draft save failed');
+    }
     current();
+    if (
+      !isRecord(patchRes.parsed) ||
+      patchRes.parsed.draft_id !== existing.draftId ||
+      typeof patchRes.parsed.draft_version !== 'number' ||
+      !Number.isSafeInteger(patchRes.parsed.draft_version) ||
+      patchRes.parsed.draft_version < 1 ||
+      (existing.draftVersion !== undefined && patchRes.parsed.draft_version < existing.draftVersion)
+    ) {
+      throw new Error('Draft save response is missing a valid draft identity or version');
+    }
+    const draftVersion = patchRes.parsed.draft_version;
     this.bindings.put(key, {
       draftId: existing.draftId,
-      draftVersion: update.draft_version,
+      draftVersion,
       response,
     });
   }
@@ -332,36 +395,23 @@ export class HttpDraftStore implements DraftStore {
     if (expectedVersion === undefined || !Number.isSafeInteger(expectedVersion) || expectedVersion < 1) {
       throw new Error('Expected draft version is required before re-pinning');
     }
-    const payload: components['schemas']['RepinDraftCommand'] = {
-      expected_draft_version: expectedVersion,
-      ...(options.draftFence !== undefined ? { draftFence: { revision: parseDraftFenceRevision(options.draftFence.revision) } } : {}),
-      instances: options.instances.map((entry) => ({
-        instance: entry.instance,
-        prior_value_digest: entry.priorValueDigest,
-        ...(entry.priorRecords !== undefined
-          ? {
-              prior_records: entry.priorRecords.map((rec) => ({
-                response_id: rec.responseId,
-                ...(rec.responseHash !== undefined ? { response_hash: rec.responseHash } : {}),
-              })),
-            }
-          : {}),
-      })),
-      ...(options.refillFields !== undefined ? { refill_fields: [...options.refillFields] } : {}),
-      ...(options.refillValues !== undefined ? { refill_values: snapshotWire({ ...options.refillValues }) } : {}),
-      ...(options.refreshOptionSnapshot !== undefined ? { refresh_option_snapshot: options.refreshOptionSnapshot } : {}),
-    };
     const guard = options.assertBeforeDispatch?.bind(options);
-    const view = await this.client.postJson<SourceDraftView>(
-      `/drafts/${encodeURIComponent(existing.draftId)}/repin`,
-      payload,
-      {
-        headers: bearerHeaders(anonymousSessionToken),
-        assertCurrent: current,
-        ...(guard ? { assertBeforeDispatch: guard } : {}),
-        successStatuses: [200],
-      },
-    );
+    const rawRepin = await this.draftPort.repinDraftRevisionRaw({
+      draftId: existing.draftId,
+      expectedDraftVersion: expectedVersion,
+      ...(options.draftFence !== undefined ? { draftFence: options.draftFence } : {}),
+      instances: options.instances,
+      ...(options.refillFields !== undefined ? { refillFields: options.refillFields } : {}),
+      ...(options.refillValues !== undefined ? { refillValues: snapshotWire({ ...options.refillValues }) } : {}),
+      ...(options.refreshOptionSnapshot !== undefined ? { refreshOptionSnapshot: options.refreshOptionSnapshot } : {}),
+      tokenOverride: anonymousSessionToken,
+      assertCurrent: current,
+      ...(guard ? { assertBeforeDispatch: guard } : {}),
+    });
+    if (rawRepin.status !== 200) {
+      throw httpErrorFromRaw(rawRepin, 'Draft re-pin failed');
+    }
+    const view = parseSourceDraftViewWire(rawRepin.parsed);
     current();
     const { validateCanonicalFormResponse } = await import('../schema/surface-bundle-schema-validators.ts');
     const saved = await savedSourceDraftView(view, validateCanonicalFormResponse, 'Re-pinned draft has no matching canonical Response');
@@ -383,18 +433,21 @@ export class HttpDraftStore implements DraftStore {
       draftVersion: view.draft_version,
       response,
     });
+    const rawSelectionPins = isRecord(rawRepin.parsed) && isRecord(rawRepin.parsed.selection_pins)
+      ? snapshotWire(rawRepin.parsed.selection_pins)
+      : undefined;
     return freeze({
       draftId: view.draft_id,
       draftVersion: view.draft_version,
       response: snapshotWire(response),
       ...(view.draft_snapshot && typeof view.draft_snapshot === 'object' ? { draftSnapshot: snapshotWire(view.draft_snapshot) } : {}),
-      ...(view.selection_pins && typeof view.selection_pins === 'object' ? { selectionPins: snapshotWire(view.selection_pins) } : {}),
+      ...(rawSelectionPins ? { selectionPins: rawSelectionPins } : {}),
     });
   }
 
   async readDraftProgress(queries: readonly DraftProgressQueryInput[], key?: DraftKey): Promise<Record<string, unknown>> {
     const anonymousSessionToken = key ? await this.resolveAnonymousSessionToken(copyDraftKey(key)) : undefined;
-    const payload: components['schemas']['DraftProgressBatchRequest'] = {
+    const rawProgress = await this.draftPort.readProgressBatchRaw({
       queries: queries.map((query) => ({
         key: query.key,
         definitionUrl: query.definitionUrl,
@@ -403,21 +456,17 @@ export class HttpDraftStore implements DraftStore {
           ? { subject: snapshotWire({ type: query.subject.type, keys: { ...query.subject.keys } }) }
           : {}),
         ...(query.draftId !== undefined ? { draftId: query.draftId } : {}),
-        sections: query.sections.map((section) => ({
-          id: section.id,
-          fields: [...section.fields],
-        })),
+        sections: query.sections,
       })),
-    };
-    const reply = await this.client.postJson<components['schemas']['DraftProgressBatchResponse']>(
-      '/drafts/progress',
-      payload,
-      { headers: bearerHeaders(anonymousSessionToken), successStatuses: [200] },
-    );
-    if (!reply || typeof reply.results !== 'object' || reply.results === null || Array.isArray(reply.results)) {
+      tokenOverride: anonymousSessionToken,
+    });
+    if (rawProgress.status !== 200) {
+      throw httpErrorFromRaw(rawProgress, 'Draft progress read failed');
+    }
+    if (!isRecord(rawProgress.parsed) || !isRecord(rawProgress.parsed.results)) {
       throw new Error('Draft progress response is malformed');
     }
-    return freeze(snapshotWire(reply.results));
+    return freeze(snapshotWire(rawProgress.parsed.results));
   }
 
   async list(subjectRef: string): Promise<DraftKey[]> {
@@ -479,17 +528,9 @@ export function createHttpDraftStore(config: HttpDraftStoreConfig): HttpDraftSto
   return new HttpDraftStore(config);
 }
 
-function bearerHeaders(token: string | undefined): HeadersInit {
-  return token ? { authorization: `Bearer ${token}` } : {};
-}
-function parseDraftFenceRevision(revision: number | string): number {
-  const numeric = typeof revision === 'number'
-    ? revision
-    : (/^[0-9]+$/.test(revision) ? Number(revision) : Number.NaN);
-  if (!Number.isSafeInteger(numeric) || numeric < 1) {
-    throw new Error('Draft fence revision must be a positive integer');
-  }
-  return numeric;
+function httpErrorFromRaw(res: RawHttpResult, fallbackMessage: string): HttpAdapterError {
+  const detail = res.problem?.detail ?? res.problem?.title ?? `${fallbackMessage} (${res.status})`;
+  return new HttpAdapterError(detail, res.status, res.problem, res.parsed);
 }
 function freeze<T>(value: T): T {
   if (value && typeof value === 'object') { for (const child of Object.values(value)) freeze(child); Object.freeze(value); }

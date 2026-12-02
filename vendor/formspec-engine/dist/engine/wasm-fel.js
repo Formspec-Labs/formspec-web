@@ -4,6 +4,8 @@
 export function wasmEvaluateDefinitionPayload(options) {
     const hasResolvedOptions = options.resolvedOptions !== undefined && (Object.keys(options.resolvedOptions.optionSets ?? {}).length > 0
         || Object.keys(options.resolvedOptions.uris ?? {}).length > 0);
+    const hasReferencedRowKeys = options.referencedRowKeys !== undefined
+        && Object.keys(options.referencedRowKeys).length > 0;
     return {
         nowIso: options.nowIso,
         ...(options.trigger !== undefined ? { trigger: options.trigger } : {}),
@@ -13,6 +15,7 @@ export function wasmEvaluateDefinitionPayload(options) {
         ...(hasResolvedOptions ? { resolvedOptions: options.resolvedOptions } : {}),
         subjectType: options.subjectType,
         subjectKeys: options.subjectKeys,
+        ...(hasReferencedRowKeys ? { referencedRowKeys: options.referencedRowKeys } : {}),
         explanations: options.explanations,
     };
 }

@@ -239,6 +239,8 @@ export interface FormEngineOptions {
     };
     /** Available, host-qualified deliveries of Definition Response instances, keyed by instance name. */
     responseInstanceResolutions?: Readonly<Record<string, ResponseSelectionDelivery>>;
+    /** Referenced row keys per `(groupPath, keyField)` enforced against removal on Submit (Core §4.2.2.2). */
+    referencedRowKeys?: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>>;
     /** Host-supplied resolved option lists for remote `optionSets` and URI-string `Item.options`. */
     resolvedOptions?: ResolvedOptionListsInput;
 }
@@ -502,6 +504,8 @@ export interface IFormEngine {
         mergeMissing?: boolean;
         base?: readonly DraftExplanation[];
     }): void;
+    /** Update Submit-time referenced repeat row keys across `(groupPath, keyField)` pairs (Core §4.2.2.2). */
+    setReferencedRowKeys?(keys: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>>): void;
     compileExpression(expression: string, currentItemName?: string): () => FormFieldValue;
     setValue(name: string, value: FormFieldValue, options?: SetValueOptions): void;
     getValidationReport(): ValidationReport;

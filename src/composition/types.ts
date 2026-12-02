@@ -1,3 +1,5 @@
+import type { DraftPort } from '@formspec-org/surface';
+import type { ResponseSelector } from '@formspec-org/types';
 import type { NativePackageBoot } from './native-package.ts';
 import type {
   BrowserAuthSession,
@@ -6,6 +8,7 @@ import type {
   DraftStore,
   EmbedTransport,
   FormRuntimePolicyExtractor,
+  GrantedSpacesPort,
   IdentityProvider,
   LifecycleActionClient,
   NotificationDelivery,
@@ -64,6 +67,12 @@ export interface Composition {
    */
   surfaceBundleVerifier: SurfaceBundleVerifier;
   draftStore: DraftStore;
+  /** Shared `@formspec-org/surface` `DraftPort` backing editable draft operations. */
+  draftPort?: DraftPort;
+  /** Live `@formspec-org/types` `ResponseSelector` for sibling/filed response hydration. */
+  responseSelector?: ResponseSelector;
+  /** Principal-scoped multi-space enumeration port (`GET /spaces`). */
+  grantedSpaces?: GrantedSpacesPort;
   submitTransport: SubmitTransport;
   /** Optional owned Prepare/Sign capability; Submit retains its separate transport. */
   responseSigning?: ResponseSigning;

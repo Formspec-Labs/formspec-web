@@ -25,13 +25,14 @@ import { ResponseSigningUnresolvedError } from '../../ports/response-signing.ts'
 import type { FormDefinition, LocaleDocument } from '@formspec-org/types';
 import { resolveAuthoredSigningContent } from '@formspec-org/engine/render';
 import { canonicalJsonIdentity as canonicalize } from '../../shared/exact-json.ts';
-import type { DraftKey, DraftResumeState, DraftStore } from '../../ports/draft-store.ts';
+import type { DraftKey, DraftProgressQueryInput, DraftRepinOptions, DraftResumeState, DraftStore } from '../../ports/draft-store.ts';
 import type { ApplicationLifecycle, ApplicationLifecycleCapabilities } from '../../ports/application-lifecycle.ts';
 import { HttpApplicationLifecycle } from './application-lifecycle.ts';
 import type { AdmittedResponseAction, ResponseSigning, VerifiedDraftEvidence } from '../../ports/response-signing.ts';
 import type { IntakeHandoff, SubmitTransport } from '../../ports/submit-transport.ts';
 import type { AnonymousSessionBridge } from './anonymous-session.ts';
 import { createDraftBindingRegistry } from './draft-binding-registry.ts';
+import type { HttpDraftPort } from './draft-port.ts';
 import { HttpDraftStore } from './draft-store.ts';
 import { defaultFormIdResolver, type FormIdResolver } from './form-id.ts';
 import { HttpClient, HttpAdapterError, type HttpClientConfig } from './http-client.ts';
@@ -43,6 +44,8 @@ import { assertSignedTaskDraft } from '../../shared/task-draft-wire.ts';
 export type { DraftBindingRegistry, DraftBindingSnapshot } from './draft-binding-registry.ts';
 
 export interface HttpAdapterCohortConfig extends HttpClientConfig {
+  /** Optional shared `@formspec-org/surface` `DraftPort` for converged editable persistence. */
+  draftPort?: HttpDraftPort;
   /** Actual Source launch result supplied by the task composition owner. */
   taskDraft?: { key: DraftKey; view: VerifiedDraftEvidence };
   applicationLifecycle?: { capabilities: ApplicationLifecycleCapabilities; action: AdmittedResponseAction };
@@ -67,6 +70,8 @@ export interface HttpAdapterCohortConfig extends HttpClientConfig {
 
 export interface HttpAdapterCohort {
   draftStore: DraftStore;
+  /** Shared `@formspec-org/surface` `DraftPort` backing editable draft operations. */
+  draftPort: HttpDraftPort;
   submitTransport: SubmitTransport;
   responseSigning?: ResponseSigning;
   applicationLifecycle?: ApplicationLifecycle;
@@ -91,7 +96,7 @@ export function createHttpAdapterCohort(config: HttpAdapterCohortConfig): HttpAd
       || view.form_version_id !== config.qualifiedDraftState.formVersionId) throw new Error('Task draft cohort selection mismatch');
     registry.put(key, { draftId: view.draft_id, draftVersion: view.draft_version, response: view.canonical_response });
   }
-  const { applicationLifecycle: lifecycleCapabilities, anonymousSessions, responseIdResolver, responseDataResolver, signingRequested,
+  const { applicationLifecycle: lifecycleCapabilities, anonymousSessions, draftPort: suppliedDraftPort, responseIdResolver, responseDataResolver, signingRequested,
     taskDraft: taskDraftSelection, resumeMetadata: _resumeMetadata, responseSigning: signingPolicyInput, qualifiedDraftState: statePolicyInput, ...httpConfig } = config;
   const signingPolicy = signingPolicyInput ? Object.freeze({ ...signingPolicyInput }) : undefined;
   const statePolicy = statePolicyInput ? cloneJsonValue(statePolicyInput) : undefined;
@@ -111,6 +116,7 @@ export function createHttpAdapterCohort(config: HttpAdapterCohortConfig): HttpAd
   };
   const draftStore: HttpDraftStore = new HttpDraftStore({
     ...httpConfig,
+    ...(suppliedDraftPort ? { draftPort: suppliedDraftPort } : {}),
     bindingRegistry: registry,
     formVersionId: statePolicy?.formVersionId ?? config.formVersionId,
     expectedInitializationOwner: async key => (await ownerFor(key)).subjectRef,
@@ -209,7 +215,7 @@ export function createHttpAdapterCohort(config: HttpAdapterCohortConfig): HttpAd
       ? (handoff) => anonymousSessions.tokenForHandoff(handoff, true)
       : undefined,
   });
-  if (!signingPolicy) return { draftStore, submitTransport };
+  if (!signingPolicy) return { draftStore, draftPort: draftStore.draftPort, submitTransport };
   const fence = new ResponseSigningScopeFence(key => JSON.stringify({
     formId: resolveFormId(key.formUrl, key.formVersion), subject: key.subjectRef ?? null, party: key.partyRef ?? null,
   }));
@@ -266,11 +272,27 @@ export function createHttpAdapterCohort(config: HttpAdapterCohortConfig): HttpAd
     } : {}),
     save: (key, response, options) => {
       const guard = options?.assertBeforeDispatch?.bind(options);
+      const nextOptions = options
+        ? { ...options, ...(guard ? { assertBeforeDispatch: guard } : {}) }
+        : undefined;
       return fence.run(key, async () => {
         responseSigning.assertEditable(key);
-        await draftStore.save(key, response, guard ? { assertBeforeDispatch: guard } : undefined);
+        await draftStore.save(key, response, nextOptions);
       });
     },
+    repinDraft: (key: DraftKey, options: DraftRepinOptions) => {
+      const guard = options.assertBeforeDispatch?.bind(options);
+      const nextOptions: DraftRepinOptions = {
+        ...options,
+        ...(guard ? { assertBeforeDispatch: guard } : {}),
+      };
+      return fence.run(key, async () => {
+        responseSigning.assertEditable(key);
+        return draftStore.repinDraft(key, nextOptions);
+      });
+    },
+    readDraftProgress: (queries: readonly DraftProgressQueryInput[], key?: DraftKey) =>
+      draftStore.readDraftProgress(queries, key),
     list: subject => draftStore.list(subject),
     delete: key => fence.clear(key, async () => {
       await draftStore.delete(key);
@@ -310,7 +332,7 @@ export function createHttpAdapterCohort(config: HttpAdapterCohortConfig): HttpAd
   const applicationLifecycle = lifecycleCapabilities ? new HttpApplicationLifecycle({ client: new HttpClient(httpConfig), bindings: registry, fence,
     publication: { formId: resolveFormId(statePolicy!.definition.url, statePolicy!.definition.version), formVersionId: statePolicy!.formVersionId },
     definition: { url: statePolicy!.definition.url, version: statePolicy!.definition.version }, capabilities: lifecycleCapabilities.capabilities, action: lifecycleCapabilities.action }) : undefined;
-  return { draftStore: scopedDrafts, submitTransport: scopedSubmit, responseSigning, applicationLifecycle,
+  return { draftStore: scopedDrafts, draftPort: draftStore.draftPort, submitTransport: scopedSubmit, responseSigning, applicationLifecycle,
     invalidateResponseSigningScope: key => fence.invalidate(key) };
 }
 

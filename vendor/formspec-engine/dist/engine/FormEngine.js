@@ -99,6 +99,7 @@ export class FormEngine {
             throw new Error('A host entity subject needs responseSubject.id when the Definition declares no subject');
         }
         this._responseInstanceResolutions = Object.assign(Object.create(null), cloneValue(options.responseInstanceResolutions ?? {}));
+        this._referencedRowKeys = Object.assign(Object.create(null), cloneValue(options.referencedRowKeys ?? {}));
         this._rx = reactiveRuntime;
         const initialExplanations = options.draftSnapshot?.explanations
             ? options.draftSnapshot.explanations.map(raw => {
@@ -955,15 +956,22 @@ export class FormEngine {
             this._data[path] = cloneValue(value);
         }
     }
+    /** Update Submit-time referenced repeat row keys across `(groupPath, keyField)` pairs (Core §4.2.2.2). */
+    setReferencedRowKeys(keys) {
+        this._rx.batch(() => {
+            this._referencedRowKeys = Object.assign(Object.create(null), cloneValue(keys));
+            this._evaluationVersion.value += 1;
+        });
+    }
     /** Whether the evaluator refused the supplied Response subject. */
     hasSubjectRefusal() {
         return this.subjectRefusal() !== undefined;
     }
     /** The evaluator's typed finding for a refused Response subject. */
-    subjectRefusal() {
-        if (this._fullResult?.refused !== true)
+    subjectRefusal(result = this._fullResult) {
+        if (result?.refused !== true)
             return undefined;
-        return this._fullResult.validations.find(({ path }) => path === '#subjectType' || path === '#subjectKeys' || path.startsWith('#subjectKeys.'));
+        return result.validations.find(({ path }) => path === '#subjectType' || path === '#subjectKeys' || path.startsWith('#subjectKeys.'));
     }
     getValidationReport(options = { profile: 'live' }) {
         this.assertValidationReportOptions(options, 'getValidationReport');
@@ -1209,6 +1217,14 @@ export class FormEngine {
             : trigger === responseTrigger
                 ? responseResult
                 : this.evaluateResultForTrigger(trigger, timestamp);
+        const submitSubjectRefusal = responseTrigger === 'submit'
+            ? this.subjectRefusal(responseResult)
+            : trigger === 'submit'
+                ? this.subjectRefusal(validationResult)
+                : undefined;
+        if (submitSubjectRefusal) {
+            throw new Error(`Response subject refused: ${submitSubjectRefusal.path}: ${submitSubjectRefusal.message}`);
+        }
         const report = trigger === 'disabled' ? null : buildValidationReportEnvelope(this.collectResponseValidationResults(validationResult, trigger), timestamp, this.definition.url, this.definition.version);
         const submitEvalResult = responseTrigger === 'submit'
             ? responseResult
@@ -2448,8 +2464,11 @@ export class FormEngine {
             instances: options.instances ?? this.instanceData,
             registryDocuments: this._registryDocuments,
             resolvedOptions: this.getResolvedOptions(),
-            subjectType: this._responseSubject && (this._responseSubject.type ?? null),
+            subjectType: trigger === 'submit' && this.definition.subject !== undefined
+                ? (this._responseSubject?.type ?? null)
+                : this._responseSubject && (this._responseSubject.type ?? null),
             subjectKeys: this._responseSubject?.keys,
+            ...(trigger === 'submit' ? { referencedRowKeys: this._referencedRowKeys } : {}),
         }), this._extensionFunctions);
         return trigger === 'submit' || result.refused ? result : this.shapedEvalResult(result);
     }

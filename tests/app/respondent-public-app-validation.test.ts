@@ -34,6 +34,36 @@ describe('public respondent AppGraph actor gate', () => {
     expect(validate(validContext())).toEqual([]);
   });
 
+  it('admits schema-qualified formspec-session catalog definition-response sources alongside the receipt source', () => {
+    const context = validContext();
+    dataDocument(context).sources = [
+      ...records(dataDocument(context).sources),
+      validCatalogResponseSource(),
+    ];
+    expect(validate(context)).toEqual([]);
+  });
+
+  it.each([
+    ['definition-response omitting schema', (source: Record<string, unknown>) => {
+      delete source.schema;
+    }],
+    ['definition-response owned by host', (source: Record<string, unknown>) => {
+      source.owner = 'host';
+    }],
+    ['definition-response using host authorizationBoundary', (source: Record<string, unknown>) => {
+      record(source.runtime).authorizationBoundary = 'host';
+    }],
+  ])('refuses %s', (_name, mutateSource) => {
+    const context = validContext();
+    const responseSource = validCatalogResponseSource();
+    mutateSource(responseSource);
+    dataDocument(context).sources = [
+      ...records(dataDocument(context).sources),
+      responseSource,
+    ];
+    expect(validate(context).map((entry) => entry.code)).toContain('RESPONDENT-ACTOR-DATA-SOURCE-REFUSED');
+  });
+
   it.each([
     ['renamed receipt path', (context: AppGraphContext) => {
       proofRoute(context).path = '/done/{caseRef}';
@@ -510,4 +540,38 @@ function record(value: unknown): Record<string, unknown> {
     throw new Error('Expected record fixture');
   }
   return value as Record<string, unknown>;
+}
+
+function validCatalogResponseSource(): Record<string, unknown> {
+  return {
+    id: 'response:prefill',
+    kind: 'definition-response',
+    owner: 'formspec',
+    scope: 'definition',
+    availability: {
+      level: 'slot',
+      surfaceRef: SURFACE,
+      routeRef: 'apply',
+      slotId: 'form',
+    },
+    runtime: {
+      delivery: 'snapshot',
+      cache: { mode: 'none' },
+      authorizationBoundary: 'formspec-session',
+      failureMode: 'block-render',
+      provenance: { kind: 'definition-response', source: 'formspec-server' },
+    },
+    responseSelection: {
+      definition: { url: DEFINITION },
+      subject: [],
+      status: 'completed',
+      cardinality: 'latest',
+      whenNone: 'empty',
+      pin: 'none',
+    },
+    schema: {
+      type: 'object',
+      properties: { applicant: { type: 'object' } },
+    },
+  };
 }

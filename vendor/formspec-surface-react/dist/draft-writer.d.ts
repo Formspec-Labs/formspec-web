@@ -32,6 +32,8 @@ export interface DraftWriterOptions {
     responseId?: string | undefined;
     /** Wait for an in-flight session review save for this draft key before sending a local checkpoint. */
     waitForReview?: (() => Promise<void> | undefined) | undefined;
+    /** Refresh Submit-only constraints (such as rowReferences) immediately before firing Submit. */
+    refreshBeforeSubmit?: (() => Promise<void>) | undefined;
 }
 /** Pass the expected revision through to the durable Prepare, Sign or Submit operation. */
 export interface SurfaceDraftFence {

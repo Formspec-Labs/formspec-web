@@ -2,7 +2,7 @@
   "version": 1,
   "platform": "linux/arm64",
   "sources": {
-    "formspec": "3423edc248c85c2889421ac4e01ad0002ee3b8c1",
+    "formspec": "9167850259bb130f85bddbde242d989abbf9ed27",
     "fel-core": "5ad7d2f6074b52eb9044cbc25e5c995ceec0240a",
     "integrity-stack": "f0885ef6e2e568a2c86314c5cd0177e4c6ad83a1"
   },
@@ -25,8 +25,8 @@
     },
     {
       "path": "vendor/formspec-engine/wasm-pkg-runtime/formspec_wasm_runtime_bg.wasm",
-      "sha256": "c5041339db3a123a1bcdd200024112fbb1b8bf9a70148378fee355b6b54f904c",
-      "bytes": 2294815
+      "sha256": "06d1ebcbcc8ef98bac9fcedf0d18448c84532f98620322074208b93bd1e38864",
+      "bytes": 2304562
     },
     {
       "path": "vendor/formspec-engine/wasm-pkg-runtime/formspec_wasm_runtime_bg.wasm.d.ts",
@@ -45,23 +45,23 @@
     },
     {
       "path": "vendor/formspec-engine/wasm-pkg-tools/formspec_wasm_tools.d.ts",
-      "sha256": "71e0654d16a30cc5f882995382c29126b6549a913a25e836ebeda14861a6f85a",
-      "bytes": 21783
+      "sha256": "d0d4993941d1da71c5770d08a740383b1853732690ecb1269a85c5e9f00c5b6a",
+      "bytes": 21836
     },
     {
       "path": "vendor/formspec-engine/wasm-pkg-tools/formspec_wasm_tools.js",
-      "sha256": "a96020900a1dfda12a1cc7f3b48a11e91dc295a7aca24ccbc6ca7224bc826b68",
-      "bytes": 93558
+      "sha256": "a839d97f5f159fcf0ce580e8566c35190ba388403965382dda42780b71a175e1",
+      "bytes": 93797
     },
     {
       "path": "vendor/formspec-engine/wasm-pkg-tools/formspec_wasm_tools_bg.wasm",
-      "sha256": "3e86da5d31002736302e95c4471bbbf803a7c4116746ef53cf71ac09817718b0",
-      "bytes": 4764858
+      "sha256": "9af78f3b51f7b7a857ca715c87cc03754cf9eae63e914dde377afcaa1aab1d89",
+      "bytes": 4823752
     },
     {
       "path": "vendor/formspec-engine/wasm-pkg-tools/formspec_wasm_tools_bg.wasm.d.ts",
-      "sha256": "ae7294f9153ac989233410df00346b3e533516238fc39dfb0189f11b57c732f1",
-      "bytes": 6743
+      "sha256": "e68013f697fd8702c8969c7785d1bb27e19bb448bd4bee841a57b395371c4a83",
+      "bytes": 6765
     },
     {
       "path": "vendor/formspec-engine/wasm-pkg-tools/package.json",

@@ -9,6 +9,7 @@ import {
   SafeAddressPolicyExtractor,
 } from '../adapters/composing/form-runtime-policy-extractor.ts';
 import { stubDefinitionSource } from '../adapters/stub/definition-source.ts';
+import { stubDraftPort } from '../adapters/stub/draft-port.ts';
 import { stubDraftStore } from '../adapters/stub/draft-store.ts';
 import { stubEmbedTransport } from '../adapters/stub/embed-transport.ts';
 import { stubFormRuntimePolicyExtractor } from '../adapters/stub/form-runtime-policy-extractor.ts';
@@ -64,13 +65,15 @@ export function createStubComposition(): Composition {
   definitionSource.registerLocaleDocuments(demoSampleForm.url, demoLocaleDocuments);
 
   const submitTransport = stubSubmitTransport();
+  const draftPort = stubDraftPort();
   const composition: Composition = {
     mode: 'demo',
     initialDefinitionUrl: demoSampleFormUrl,
     definitionSource,
     surfaceBundleSource: unavailableSurfaceBundleSource(),
     surfaceBundleVerifier: unavailableSurfaceBundleVerifier(),
-    draftStore: stubDraftStore(),
+    draftStore: stubDraftStore(draftPort),
+    draftPort,
     submitTransport,
     identityProvider: stubIdentityProvider(),
     notificationDelivery: stubNotificationDelivery(),
