@@ -21,6 +21,7 @@ import type {
   ResponseSelectionOutcome,
 } from '@formspec-org/types';
 import {
+  canonicalPinDelivery,
   HttpDraftPort,
   HttpResponseSelector,
   type FormTargetResolver,
@@ -348,8 +349,7 @@ export function createHostedSurfaceRuntime(
         }
         outcomes.set(req.key, outcome);
         if (outcome.status === 'available') {
-          const { status: _status, newer: _newer, ...delivery } = outcome;
-          deliveries[req.key] = delivery;
+          deliveries[req.key] = canonicalPinDelivery(outcome);
         }
       }
       return { outcomes, deliveries };

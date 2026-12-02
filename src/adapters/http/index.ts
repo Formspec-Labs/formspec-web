@@ -30,10 +30,18 @@ export {
   type DraftRevisionRepinInput,
   type DraftVersionRepinInput,
   type FormTargetResolver,
+  type HttpAvailableResponseSelection,
   type HttpDraftPortConfig,
+  type HttpResponseSelectionOutcome,
   type HttpResponseSelectorConfig,
   type RawHttpResult,
   type ResolvedFormTarget,
+  type SealedSelectionListItem,
+  type SealedSelectionListOptions,
+  type SealedSelectionListOutcome,
+  type SealedSelectionListPage,
+  type SealedSelectionListRequest,
+  type SelectedInstanceRecordWithSubject,
 } from './draft-port.ts';
 export { defaultFormIdResolver, type FormIdResolver } from './form-id.ts';
 export {

@@ -322,10 +322,9 @@ function isNonEmptyString(value: unknown): value is string {
 }
 
 function parseInstanceRecord(
-  item: unknown,
+  item: Record<string, unknown>,
   allowNullHash = false,
 ): ResolvedInstanceRecord | undefined {
-  if (!isRecord(item)) return undefined;
   const { responseId, definitionVersion, responseHash } = item;
   if (!isNonEmptyString(responseId) || !isNonEmptyString(definitionVersion)) return undefined;
   if (responseHash === undefined || (allowNullHash && responseHash === null)) {
@@ -1976,8 +1975,8 @@ export class HttpResponseSelector implements ResponseSelector {
                 catalogRef: req.catalogRef,
                 catalogDigest: req.catalogDigest,
                 sourceRef: req.sourceRef,
-                routeParams: req.routeParams,
-                consumerSubject: req.consumerSubject,
+                routeParams: req.routeParams === undefined ? undefined : { ...req.routeParams },
+                consumerSubject: req.consumerSubject === undefined ? undefined : { ...req.consumerSubject },
                 pin,
               }
             : {
@@ -1985,8 +1984,8 @@ export class HttpResponseSelector implements ResponseSelector {
                 kind: 'definition',
                 scope: req.scope,
                 selection: req.selection,
-                consumerSubject: req.consumerSubject,
-                projection: req.projection,
+                consumerSubject: req.consumerSubject === undefined ? undefined : { ...req.consumerSubject },
+                projection: req.projection === undefined ? undefined : [...req.projection],
                 fallback: req.fallback,
                 pin,
               };
