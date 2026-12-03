@@ -186,6 +186,16 @@ interface ParsedDraftView {
 
 const PIN_UNAVAILABLE_PREFIX = 'PIN_UNAVAILABLE:';
 
+function wireProgressSections(
+  sections: readonly { readonly id?: string; readonly fields: readonly string[] }[],
+): { id: string; fields: string[] }[] {
+  return sections.flatMap((section) =>
+    section.id !== undefined && section.id.trim().length > 0
+      ? [{ id: section.id, fields: [...section.fields] }]
+      : [],
+  );
+}
+
 function extractPinUnavailableInstance(problem?: ProblemJson): string | undefined {
   const detail = problem?.detail ?? problem?.title;
   if (typeof detail !== 'string') return undefined;
@@ -1056,10 +1066,7 @@ export class HttpDraftPort implements DraftPort {
         parts.push('"progress_summary":null');
       } else {
         const summaryWire = {
-          sections: input.progressSummary.sections.map((section) => ({
-            id: section.id ?? '',
-            fields: [...section.fields],
-          })),
+          sections: wireProgressSections(input.progressSummary.sections),
           progress: input.progressSummary.progress,
         };
         parts.push(`"progress_summary":${JSON.stringify(summaryWire)}`);
@@ -1168,10 +1175,7 @@ export class HttpDraftPort implements DraftPort {
             }
           : {}),
         ...(query.draftId !== undefined ? { draftId: query.draftId } : {}),
-        sections: query.sections.map((section) => ({
-          id: section.id ?? '',
-          fields: [...section.fields],
-        })),
+        sections: wireProgressSections(query.sections),
       })),
     });
     return this.sendRaw(this.effectiveScope(input.scope), 'POST', '/drafts/progress', {
