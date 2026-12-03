@@ -1,4 +1,5 @@
 import type { EvaluatedFormState, FormDefinition, Explanation, FormItem, FormResponse, NewerSelectedResponse, OptionEntry, ResponseSelectionDelivery, ValidationReport, ValidationResult, ValidationProfile } from '@formspec-org/types';
+import { type ExtensionConstraintEvaluatorFn, type ExtensionConstraintRegistration } from '../extension-constraints.js';
 import { type FelExtensionFunctionRegistration } from '../extension-functions.js';
 import type { SetValueOptions, SubmitEvaluationSnapshot, WriteSource, EngineReplayApplyResult, EngineReplayEvent, EngineReplayResult, FormDraftSnapshot, FormEngineDiagnosticsSnapshot, FormEngineOptions, FormEngineRuntimeContext, FormFieldValue, IFormEngine, InstanceSourceLoadOutcome, JsonRecord, JsonValue, PinnedResponseReference, RelevanceExplanation, RegistryEntry, RemoteOptionsState, ResolvedOptionListsSnapshot } from '../interfaces.js';
 import { type FelTraceStep } from '../fel/fel-api-runtime.js';
@@ -53,6 +54,8 @@ export declare class FormEngine implements IFormEngine {
     private readonly _registryEntries;
     /** Host FEL extension functions (Core §3.12), passed to every Rust evaluation. */
     private readonly _extensionFunctions;
+    /** Host extension constraint evaluators (Core §8.1), tried before built-in validators. */
+    private readonly _extensionConstraints;
     private readonly _explanationState;
     private readonly _explanationRefreshVersion;
     private _pendingExplanationState;
@@ -270,6 +273,7 @@ export declare class FormEngine implements IFormEngine {
     clearExternalValidation(path?: string): void;
     dispose(): void;
     registerExtensionFunction(name: string, registration: FelExtensionFunctionRegistration): void;
+    registerExtensionConstraint(name: string, registration: ExtensionConstraintRegistration | ExtensionConstraintEvaluatorFn): void;
     setRegistryEntries(entries: RegistryEntry[]): void;
     migrateResponse(responseData: JsonRecord, fromVersion: string): JsonRecord;
     private nowISO;

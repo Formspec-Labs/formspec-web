@@ -76,6 +76,8 @@ export interface WasmFelContext {
 export declare function wasmEvalFelWithContextEnvelope(expression: string, context: WasmFelContext, extensions?: FelExtensionHost): FelEvalResult;
 /** Host extension functions (Core §3.12) handed to evaluating exports; Rust calls `arity` and `invoke`. */
 export type FelExtensionHost = import('../wasm-pkg-runtime/formspec_wasm_runtime.js').FelExtensionHost;
+/** Host extension constraint evaluators (Core §8.1) handed to evaluating exports. */
+export type ExtensionConstraintHost = import('../wasm-pkg-runtime/formspec_wasm_runtime.js').ExtensionConstraintHost;
 /** Throws when `name` may not be an extension function: a FEL built-in or reserved word (Core §3.12). */
 export declare function wasmCheckFelExtensionName(name: string): void;
 /**
@@ -211,6 +213,8 @@ export declare function wasmItemLocationAtPath<T = any>(items: unknown[], path: 
 /** Sources and Response context available during creation. */
 export interface WasmCreateOptions {
     nowIso?: string;
+    locale?: string;
+    registryDocuments?: unknown[];
     instances?: Record<string, unknown>;
     pendingInstances?: string[];
     pendingPaths?: string[];
@@ -240,6 +244,7 @@ export declare function wasmCreateResponse(definition: unknown, data: Record<str
 export declare function wasmCreateRepeatRow(definition: unknown, data: Record<string, unknown>, groupPath: string, context?: WasmCreateOptions, extensions?: FelExtensionHost): WasmCreation | null;
 type WasmEvaluationContext = {
     nowIso?: string;
+    locale?: string;
     trigger?: 'continuous' | 'submit' | 'demand' | 'disabled';
     previousNonRelevant?: string[];
     instances?: Record<string, unknown>;
@@ -292,9 +297,9 @@ type WasmEvaluation = {
     }>;
 };
 /** Evaluate a Formspec definition against provided data. */
-export declare function wasmEvaluateDefinition(definition: unknown, data: Record<string, unknown>, context?: WasmEvaluationContext, extensions?: FelExtensionHost): WasmEvaluation;
+export declare function wasmEvaluateDefinition(definition: unknown, data: Record<string, unknown>, context?: WasmEvaluationContext, extensions?: FelExtensionHost, constraints?: ExtensionConstraintHost): WasmEvaluation;
 /** Prepare stable Response data and its submit verdict. Throws if the data do not converge. */
-export declare function wasmEvaluateFiled(definition: unknown, data: Record<string, unknown>, context?: WasmEvaluationContext, extensions?: FelExtensionHost): WasmEvaluation;
+export declare function wasmEvaluateFiled(definition: unknown, data: Record<string, unknown>, context?: WasmEvaluationContext, extensions?: FelExtensionHost, constraints?: ExtensionConstraintHost): WasmEvaluation;
 /**
  * Evaluate a standalone Screener Document against respondent inputs.
  * Returns a Determination Record (always non-null).

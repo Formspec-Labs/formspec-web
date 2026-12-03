@@ -332,3 +332,9 @@ export function wasmValidateExtensionUsage(items, registryEntries) {
     const resultJson = wasmTools().validateExtensionUsage(JSON.stringify(items), JSON.stringify(registryEntries));
     return JSON.parse(resultJson);
 }
+/** Resolve a terminology binding across Registry documents using Ontology-over-Registry precedence. */
+export function wasmResolveVocabulary(registries, system, version, filter) {
+    assertWasmToolsReadySync();
+    const resultJson = wasmTools().resolveVocabulary(JSON.stringify(registries), system, version, filter ? JSON.stringify(filter) : undefined);
+    return JSON.parse(resultJson);
+}

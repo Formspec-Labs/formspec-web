@@ -5,6 +5,7 @@ import type { ResolvedOptionListsInput, ResponseSubjectKeys } from '../interface
 /** Options object consumed by the WASM definition evaluator (JSON-serialized internally). */
 export declare function wasmEvaluateDefinitionPayload(options: {
     nowIso: string;
+    locale?: string;
     trigger?: 'continuous' | 'submit' | 'demand' | 'disabled';
     previousResult: Pick<EvalResult, 'nonRelevant'> | null;
     instances: Record<string, unknown>;
@@ -16,6 +17,7 @@ export declare function wasmEvaluateDefinitionPayload(options: {
     explanations?: DraftExplanation[];
 }): {
     nowIso: string;
+    locale?: string;
     trigger?: 'continuous' | 'submit' | 'demand' | 'disabled';
     previousNonRelevant: string[] | undefined;
     instances: Record<string, unknown>;

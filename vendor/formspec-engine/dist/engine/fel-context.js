@@ -47,5 +47,8 @@ export function felContextSnapshot(options) {
         dateFormats: options.dateFormats,
         meta: options.meta,
         subjectKeys: options.subjectKeys,
+        ...(options.registryDocuments !== undefined
+            ? { registryDocuments: options.registryDocuments }
+            : {}),
     };
 }

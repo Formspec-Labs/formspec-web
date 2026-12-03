@@ -928,9 +928,10 @@ export function evalFelWithTrace(expression, fields_json) {
  * @param {string} data_json
  * @param {string | null} [context_json]
  * @param {FelExtensionHost | null} [extensions]
+ * @param {ExtensionConstraintHost | null} [constraints]
  * @returns {string}
  */
-export function evaluateDefinition(definition_json, data_json, context_json, extensions) {
+export function evaluateDefinition(definition_json, data_json, context_json, extensions, constraints) {
     let deferred5_0;
     let deferred5_1;
     try {
@@ -941,7 +942,7 @@ export function evaluateDefinition(definition_json, data_json, context_json, ext
         const len1 = WASM_VECTOR_LEN;
         var ptr2 = isLikeNone(context_json) ? 0 : passStringToWasm0(context_json, wasm.__wbindgen_export, wasm.__wbindgen_export2);
         var len2 = WASM_VECTOR_LEN;
-        wasm.evaluateDefinition(retptr, ptr0, len0, ptr1, len1, ptr2, len2, isLikeNone(extensions) ? 0 : addHeapObject(extensions));
+        wasm.evaluateDefinition(retptr, ptr0, len0, ptr1, len1, ptr2, len2, isLikeNone(extensions) ? 0 : addHeapObject(extensions), isLikeNone(constraints) ? 0 : addHeapObject(constraints));
         var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
         var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
         var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
@@ -971,9 +972,10 @@ export function evaluateDefinition(definition_json, data_json, context_json, ext
  * @param {string} data_json
  * @param {string | null} [context_json]
  * @param {FelExtensionHost | null} [extensions]
+ * @param {ExtensionConstraintHost | null} [constraints]
  * @returns {string}
  */
-export function evaluateFiled(definition_json, data_json, context_json, extensions) {
+export function evaluateFiled(definition_json, data_json, context_json, extensions, constraints) {
     let deferred5_0;
     let deferred5_1;
     try {
@@ -984,7 +986,7 @@ export function evaluateFiled(definition_json, data_json, context_json, extensio
         const len1 = WASM_VECTOR_LEN;
         var ptr2 = isLikeNone(context_json) ? 0 : passStringToWasm0(context_json, wasm.__wbindgen_export, wasm.__wbindgen_export2);
         var len2 = WASM_VECTOR_LEN;
-        wasm.evaluateFiled(retptr, ptr0, len0, ptr1, len1, ptr2, len2, isLikeNone(extensions) ? 0 : addHeapObject(extensions));
+        wasm.evaluateFiled(retptr, ptr0, len0, ptr1, len1, ptr2, len2, isLikeNone(extensions) ? 0 : addHeapObject(extensions), isLikeNone(constraints) ? 0 : addHeapObject(constraints));
         var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
         var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
         var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
@@ -1747,6 +1749,47 @@ export function resolveOptionSetsOnDefinition(definition_json) {
 }
 
 /**
+ * Resolve a terminology binding across loaded Registry documents with optional Ontology overrides.
+ * @param {string} registries_json
+ * @param {string} system
+ * @param {string | null} [version]
+ * @param {string | null} [filter_json]
+ * @returns {string}
+ */
+export function resolveVocabulary(registries_json, system, version, filter_json) {
+    let deferred6_0;
+    let deferred6_1;
+    try {
+        const retptr = wasm.__wbindgen_add_to_stack_pointer(-16);
+        const ptr0 = passStringToWasm0(registries_json, wasm.__wbindgen_export, wasm.__wbindgen_export2);
+        const len0 = WASM_VECTOR_LEN;
+        const ptr1 = passStringToWasm0(system, wasm.__wbindgen_export, wasm.__wbindgen_export2);
+        const len1 = WASM_VECTOR_LEN;
+        var ptr2 = isLikeNone(version) ? 0 : passStringToWasm0(version, wasm.__wbindgen_export, wasm.__wbindgen_export2);
+        var len2 = WASM_VECTOR_LEN;
+        var ptr3 = isLikeNone(filter_json) ? 0 : passStringToWasm0(filter_json, wasm.__wbindgen_export, wasm.__wbindgen_export2);
+        var len3 = WASM_VECTOR_LEN;
+        wasm.resolveVocabulary(retptr, ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3);
+        var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
+        var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
+        var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
+        var r3 = getDataViewMemory0().getInt32(retptr + 4 * 3, true);
+        var ptr5 = r0;
+        var len5 = r1;
+        if (r3) {
+            ptr5 = 0; len5 = 0;
+            throw takeObject(r2);
+        }
+        deferred6_0 = ptr5;
+        deferred6_1 = len5;
+        return getStringFromWasm0(ptr5, len5);
+    } finally {
+        wasm.__wbindgen_add_to_stack_pointer(16);
+        wasm.__wbindgen_export4(deferred6_0, deferred6_1, 1);
+    }
+}
+
+/**
  * Rewrite FEL using assembly `RewriteMap` JSON (`fragmentRootKey`, `hostGroupKey`, `importedKeys`, `keyPrefix`).
  * @param {string} expression
  * @param {string} map_json
@@ -2099,6 +2142,11 @@ function __wbg_get_imports() {
             const ret = Error(getStringFromWasm0(arg0, arg1));
             return addHeapObject(ret);
         },
+        __wbg___wbindgen_boolean_get_c3dd5c39f1b5a12b: function(arg0) {
+            const v = getObject(arg0);
+            const ret = typeof(v) === 'boolean' ? v : undefined;
+            return isLikeNone(ret) ? 0xFFFFFF : ret ? 1 : 0;
+        },
         __wbg___wbindgen_is_object_5b22ff2418063a9c: function(arg0) {
             const val = getObject(arg0);
             const ret = typeof(val) === 'object' && val !== null;
@@ -2129,6 +2177,10 @@ function __wbg_get_imports() {
             const ret = getObject(arg0).call(getObject(arg1), getObject(arg2));
             return addHeapObject(ret);
         }, arguments); },
+        __wbg_evaluate_011285526e150e37: function() { return handleError(function (arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8) {
+            const ret = getObject(arg0).evaluate(getStringFromWasm0(arg1, arg2), getStringFromWasm0(arg3, arg4), arg5 === 0 ? undefined : getStringFromWasm0(arg5, arg6), getStringFromWasm0(arg7, arg8));
+            return addHeapObject(ret);
+        }, arguments); },
         __wbg_getRandomValues_3f44b700395062e5: function() { return handleError(function (arg0, arg1) {
             globalThis.crypto.getRandomValues(getArrayU8FromWasm0(arg0, arg1));
         }, arguments); },
@@ -2154,6 +2206,10 @@ function __wbg_get_imports() {
             const ret = getObject(arg0).message;
             return addHeapObject(ret);
         },
+        __wbg_supports_d9af1278537f9ba2: function() { return handleError(function (arg0, arg1, arg2) {
+            const ret = getObject(arg0).supports(getStringFromWasm0(arg1, arg2));
+            return addHeapObject(ret);
+        }, arguments); },
         __wbindgen_cast_0000000000000001: function(arg0, arg1) {
             // Cast intrinsic for `Ref(String) -> Externref`.
             const ret = getStringFromWasm0(arg0, arg1);

@@ -180,15 +180,15 @@ export function wasmCreateRepeatRow(definition, data, groupPath, context, extens
     return parseWasmJson(wasm().createRepeatRow(JSON.stringify(definition), JSON.stringify(data), groupPath, JSON.stringify(context), extensions));
 }
 /** Evaluate a Formspec definition against provided data. */
-export function wasmEvaluateDefinition(definition, data, context, extensions) {
-    return runWasmEvaluation(wasm().evaluateDefinition, definition, data, context, extensions);
+export function wasmEvaluateDefinition(definition, data, context, extensions, constraints) {
+    return runWasmEvaluation(wasm().evaluateDefinition, definition, data, context, extensions, constraints);
 }
 /** Prepare stable Response data and its submit verdict. Throws if the data do not converge. */
-export function wasmEvaluateFiled(definition, data, context, extensions) {
-    return runWasmEvaluation(wasm().evaluateFiled, definition, data, context, extensions);
+export function wasmEvaluateFiled(definition, data, context, extensions, constraints) {
+    return runWasmEvaluation(wasm().evaluateFiled, definition, data, context, extensions, constraints);
 }
-function runWasmEvaluation(evaluate, definition, data, context, extensions) {
-    const resultJson = evaluate(JSON.stringify(definition), JSON.stringify(data), context ? JSON.stringify(context) : undefined, extensions);
+function runWasmEvaluation(evaluate, definition, data, context, extensions, constraints) {
+    const resultJson = evaluate(JSON.stringify(definition), JSON.stringify(data), context ? JSON.stringify(context) : undefined, extensions, constraints);
     const parsed = parseWasmJson(resultJson);
     parsed.undeclaredDataPaths ?? (parsed.undeclaredDataPaths = []);
     return parsed;

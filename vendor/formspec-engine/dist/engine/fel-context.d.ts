@@ -33,6 +33,8 @@ export interface FelContextSnapshot {
     dateFormats?: Record<string, string>;
     meta?: Record<string, string | number | boolean>;
     subjectKeys?: ResponseSubjectKeys;
+    /** Loaded Registry documents backing built-in FEL helpers in ad-hoc reads. */
+    registryDocuments?: unknown[];
 }
 export declare function felContextSchema(fieldDataTypes: Record<string, string | undefined>, bindConfigs: Record<string, EngineBindConfig>, itemPaths: string[]): FelContextSchema;
 export interface FelContextSnapshotInput {
@@ -45,6 +47,7 @@ export interface FelContextSnapshotInput {
     dateFormats?: Record<string, string>;
     meta?: Record<string, string | number | boolean>;
     subjectKeys?: FelContextSnapshot['subjectKeys'];
+    registryDocuments?: unknown[];
 }
 /**
  * The whole form's FEL state in one payload, built O(fields + rows) per evaluation. Values stay untagged —

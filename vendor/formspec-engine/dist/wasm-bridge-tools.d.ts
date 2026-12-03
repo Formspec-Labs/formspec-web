@@ -271,3 +271,5 @@ export declare function wasmValidateExtensionUsage(items: unknown[], registryEnt
     code: 'UNRESOLVED_EXTENSION' | 'EXTENSION_RETIRED' | 'EXTENSION_DEPRECATED';
     message: string;
 }>;
+/** Resolve a terminology binding across Registry documents using Ontology-over-Registry precedence. */
+export declare function wasmResolveVocabulary(registries: unknown[], system: string, version?: string, filter?: import('./interfaces.js').VocabularyFilter): import('./interfaces.js').ResolvedVocabulary;

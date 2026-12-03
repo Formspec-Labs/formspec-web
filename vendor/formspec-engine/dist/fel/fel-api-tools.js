@@ -1,5 +1,5 @@
 /** @filedesc FEL/registry/lint/changelog helpers backed by tools WASM (`wasm-bridge-tools` only; ADR 0050). */
-import { wasmCollectFelRewriteTargets, wasmDeriveJsonLdContext, wasmFindRegistryEntry, wasmGenerateChangelog, wasmLintDocument, wasmListBuiltinFunctions, wasmParseRegistry, wasmPrintFel, wasmRewriteFelForAssembly, wasmRewriteFelReferences, wasmRewriteMessageTemplate, wasmTokenizeFel, wasmTryLiftConditionGroup, wasmValidateExtensionUsage, wasmValidateLifecycleTransition, wasmWellKnownRegistryUrl, } from '../wasm-bridge-tools.js';
+import { wasmCollectFelRewriteTargets, wasmDeriveJsonLdContext, wasmFindRegistryEntry, wasmGenerateChangelog, wasmLintDocument, wasmListBuiltinFunctions, wasmParseRegistry, wasmPrintFel, wasmRewriteFelForAssembly, wasmRewriteFelReferences, wasmRewriteMessageTemplate, wasmTokenizeFel, wasmTryLiftConditionGroup, wasmValidateExtensionUsage, wasmValidateLifecycleTransition, wasmResolveVocabulary, wasmWellKnownRegistryUrl, } from '../wasm-bridge-tools.js';
 export { analyzeExpressionInDefinition, getDefinitionInstanceReads, checkInstanceProjection } from '../wasm-bridge-tools.js';
 export const tokenizeFEL = wasmTokenizeFel;
 function mapRewriteEntries(entries, rewrite) {
@@ -46,6 +46,7 @@ export const lintDocument = wasmLintDocument;
 export const parseRegistry = wasmParseRegistry;
 export const findRegistryEntry = wasmFindRegistryEntry;
 export const validateLifecycleTransition = wasmValidateLifecycleTransition;
+export const resolveVocabulary = wasmResolveVocabulary;
 export const wellKnownRegistryUrl = wasmWellKnownRegistryUrl;
 export const deriveJsonLdContext = wasmDeriveJsonLdContext;
 export const generateChangelog = wasmGenerateChangelog;

@@ -711,9 +711,10 @@ export function evalFelWithTrace(expression, fields_json) {
  * @param {string} data_json
  * @param {string | null} [context_json]
  * @param {FelExtensionHost | null} [extensions]
+ * @param {ExtensionConstraintHost | null} [constraints]
  * @returns {string}
  */
-export function evaluateDefinition(definition_json, data_json, context_json, extensions) {
+export function evaluateDefinition(definition_json, data_json, context_json, extensions, constraints) {
     let deferred5_0;
     let deferred5_1;
     try {
@@ -724,7 +725,7 @@ export function evaluateDefinition(definition_json, data_json, context_json, ext
         const len1 = WASM_VECTOR_LEN;
         var ptr2 = isLikeNone(context_json) ? 0 : passStringToWasm0(context_json, wasm.__wbindgen_export, wasm.__wbindgen_export2);
         var len2 = WASM_VECTOR_LEN;
-        wasm.evaluateDefinition(retptr, ptr0, len0, ptr1, len1, ptr2, len2, isLikeNone(extensions) ? 0 : addHeapObject(extensions));
+        wasm.evaluateDefinition(retptr, ptr0, len0, ptr1, len1, ptr2, len2, isLikeNone(extensions) ? 0 : addHeapObject(extensions), isLikeNone(constraints) ? 0 : addHeapObject(constraints));
         var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
         var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
         var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
@@ -754,9 +755,10 @@ export function evaluateDefinition(definition_json, data_json, context_json, ext
  * @param {string} data_json
  * @param {string | null} [context_json]
  * @param {FelExtensionHost | null} [extensions]
+ * @param {ExtensionConstraintHost | null} [constraints]
  * @returns {string}
  */
-export function evaluateFiled(definition_json, data_json, context_json, extensions) {
+export function evaluateFiled(definition_json, data_json, context_json, extensions, constraints) {
     let deferred5_0;
     let deferred5_1;
     try {
@@ -767,7 +769,7 @@ export function evaluateFiled(definition_json, data_json, context_json, extensio
         const len1 = WASM_VECTOR_LEN;
         var ptr2 = isLikeNone(context_json) ? 0 : passStringToWasm0(context_json, wasm.__wbindgen_export, wasm.__wbindgen_export2);
         var len2 = WASM_VECTOR_LEN;
-        wasm.evaluateFiled(retptr, ptr0, len0, ptr1, len1, ptr2, len2, isLikeNone(extensions) ? 0 : addHeapObject(extensions));
+        wasm.evaluateFiled(retptr, ptr0, len0, ptr1, len1, ptr2, len2, isLikeNone(extensions) ? 0 : addHeapObject(extensions), isLikeNone(constraints) ? 0 : addHeapObject(constraints));
         var r0 = getDataViewMemory0().getInt32(retptr + 4 * 0, true);
         var r1 = getDataViewMemory0().getInt32(retptr + 4 * 1, true);
         var r2 = getDataViewMemory0().getInt32(retptr + 4 * 2, true);
@@ -1247,6 +1249,11 @@ function __wbg_get_imports() {
             const ret = Error(getStringFromWasm0(arg0, arg1));
             return addHeapObject(ret);
         },
+        __wbg___wbindgen_boolean_get_c3dd5c39f1b5a12b: function(arg0) {
+            const v = getObject(arg0);
+            const ret = typeof(v) === 'boolean' ? v : undefined;
+            return isLikeNone(ret) ? 0xFFFFFF : ret ? 1 : 0;
+        },
         __wbg___wbindgen_is_object_5b22ff2418063a9c: function(arg0) {
             const val = getObject(arg0);
             const ret = typeof(val) === 'object' && val !== null;
@@ -1277,6 +1284,10 @@ function __wbg_get_imports() {
             const ret = getObject(arg0).call(getObject(arg1), getObject(arg2));
             return addHeapObject(ret);
         }, arguments); },
+        __wbg_evaluate_011285526e150e37: function() { return handleError(function (arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8) {
+            const ret = getObject(arg0).evaluate(getStringFromWasm0(arg1, arg2), getStringFromWasm0(arg3, arg4), arg5 === 0 ? undefined : getStringFromWasm0(arg5, arg6), getStringFromWasm0(arg7, arg8));
+            return addHeapObject(ret);
+        }, arguments); },
         __wbg_get_41476db20fef99a8: function() { return handleError(function (arg0, arg1) {
             const ret = Reflect.get(getObject(arg0), getObject(arg1));
             return addHeapObject(ret);
@@ -1299,6 +1310,10 @@ function __wbg_get_imports() {
             const ret = getObject(arg0).message;
             return addHeapObject(ret);
         },
+        __wbg_supports_d9af1278537f9ba2: function() { return handleError(function (arg0, arg1, arg2) {
+            const ret = getObject(arg0).supports(getStringFromWasm0(arg1, arg2));
+            return addHeapObject(ret);
+        }, arguments); },
         __wbindgen_cast_0000000000000001: function(arg0, arg1) {
             // Cast intrinsic for `Ref(String) -> Externref`.
             const ret = getStringFromWasm0(arg0, arg1);

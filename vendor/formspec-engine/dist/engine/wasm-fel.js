@@ -8,6 +8,7 @@ export function wasmEvaluateDefinitionPayload(options) {
         && Object.keys(options.referencedRowKeys).length > 0;
     return {
         nowIso: options.nowIso,
+        ...(options.locale ? { locale: options.locale } : {}),
         ...(options.trigger !== undefined ? { trigger: options.trigger } : {}),
         previousNonRelevant: options.previousResult?.nonRelevant,
         instances: options.instances,

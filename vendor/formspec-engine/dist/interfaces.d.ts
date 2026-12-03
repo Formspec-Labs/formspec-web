@@ -217,6 +217,8 @@ export interface FormEngineOptions {
     registryEntries?: RegistryEntry[];
     /** FEL extension functions by name (Core §3.12), registered before the first evaluation. */
     extensionFunctions?: Record<string, import('./extension-functions.js').FelExtensionFunctionRegistration>;
+    /** Host extension constraint evaluators by name (Core §8.1), tried before built-in handlers. */
+    extensionConstraints?: Record<string, import('./extension-constraints.js').ExtensionConstraintRegistration | import('./extension-constraints.js').ExtensionConstraintEvaluatorFn>;
     reactiveRuntime?: import('./reactivity/types.js').EngineReactiveRuntime;
     issuerFetcher?: IssuerFetcher;
     issuerOverride?: IssuerSource;
@@ -253,6 +255,19 @@ export interface FormDraftSnapshot {
 }
 /** Filing-unit keys, including exact integers represented by raw JSON numbers. */
 export type ResponseSubjectKeys = Readonly<Record<string, string | number | ExactJsonNumber>>;
+export interface VocabularyFilter {
+    ancestor?: string;
+    maxDepth?: number;
+    include?: string[];
+    exclude?: string[];
+}
+export interface ResolvedVocabulary {
+    system: string;
+    version?: string;
+    filter?: VocabularyFilter;
+    registryEntry?: string;
+    metadata?: JsonRecord;
+}
 export interface RegistryEntry {
     name: string;
     category?: string;
@@ -269,6 +284,18 @@ export interface RegistryEntry {
         pattern?: string;
         maxLength?: number;
     };
+    vocabularySystem?: string;
+    vocabularyVersion?: string;
+    filter?: VocabularyFilter;
+    conceptUri?: string;
+    conceptSystem?: string;
+    conceptCode?: string;
+    parameters?: Array<{
+        name: string;
+        type: string;
+        description?: string;
+    }>;
+    returns?: string;
     metadata?: JsonRecord;
     [key: string]: unknown;
 }
@@ -624,6 +651,8 @@ export interface IFormEngine {
      * reserved word. Unregistered calls produce the Definition finding `UNDEFINED_FUNCTION`.
      */
     registerExtensionFunction?(name: string, registration: import('./extension-functions.js').FelExtensionFunctionRegistration): void;
+    /** Register a host extension constraint evaluator (Core §8.1) and re-evaluate. */
+    registerExtensionConstraint?(name: string, registration: import('./extension-constraints.js').ExtensionConstraintRegistration | import('./extension-constraints.js').ExtensionConstraintEvaluatorFn): void;
     migrateResponse(responseData: JsonRecord, fromVersion: string): JsonRecord;
 }
 export type MappingDirection = 'forward' | 'reverse';

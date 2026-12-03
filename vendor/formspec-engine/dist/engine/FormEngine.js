@@ -2,6 +2,7 @@
 import { parseJsonExact } from '@formspec-org/integrity-canonical';
 import { freezeSourceMetadata, readSourceResult, sourceErrorMessage } from './instance-source.js';
 import { diffEvalResults } from '../diff.js';
+import { ExtensionConstraintEvaluators, } from '../extension-constraints.js';
 import { FelExtensionFunctions } from '../extension-functions.js';
 import { analyzeFEL, getFELDependencies, } from '../fel/fel-api-runtime.js';
 import { preactReactiveRuntime } from '../reactivity/preact-runtime.js';
@@ -56,6 +57,8 @@ export class FormEngine {
         this._registryEntries = new Map();
         /** Host FEL extension functions (Core §3.12), passed to every Rust evaluation. */
         this._extensionFunctions = new FelExtensionFunctions();
+        /** Host extension constraint evaluators (Core §8.1), tried before built-in validators. */
+        this._extensionConstraints = new ExtensionConstraintEvaluators();
         this._pendingExplanationState = null;
         this._pendingSubmitEvaluation = null;
         this._responseInstanceNewer = Object.create(null);
@@ -89,7 +92,7 @@ export class FormEngine {
         this._runtimeContext = {
             nowProvider: () => new Date(),
         };
-        const { runtimeContext, registryEntries, reactiveRuntime = preactReactiveRuntime, issuerFetcher, issuerOverride, extensionFunctions, } = options;
+        const { runtimeContext, registryEntries, reactiveRuntime = preactReactiveRuntime, issuerFetcher, issuerOverride, extensionFunctions, extensionConstraints, } = options;
         this._instanceSourceResolver = options.instanceSourceResolver;
         this._responseSubject = cloneValue(options.responseSubject ?? undefined);
         // A declared subject's id is Core's hash of its keys, never the host's claim.
@@ -161,6 +164,9 @@ export class FormEngine {
         }
         for (const [name, registration] of Object.entries(extensionFunctions ?? {})) {
             this._extensionFunctions.register(name, registration);
+        }
+        for (const [name, registration] of Object.entries(extensionConstraints ?? {})) {
+            this._extensionConstraints.register(name, registration);
         }
         if (registryEntries) {
             for (const entry of registryEntries) {
@@ -786,6 +792,8 @@ export class FormEngine {
     creationContext(pendingPaths) {
         return {
             nowIso: this.nowISO(),
+            ...(this._runtimeContext.locale ? { locale: this._runtimeContext.locale } : {}),
+            registryDocuments: this._registryDocuments,
             instances: this.instanceData,
             pendingInstances: [...this._pendingInstanceSources],
             pendingPaths,
@@ -1608,6 +1616,10 @@ export class FormEngine {
         this._extensionFunctions.register(name, registration);
         this._evaluate();
     }
+    registerExtensionConstraint(name, registration) {
+        this._extensionConstraints.register(name, registration);
+        this._evaluate();
+    }
     setRegistryEntries(entries) {
         this._registryEntries.clear();
         for (const entry of entries) {
@@ -2210,6 +2222,7 @@ export class FormEngine {
                 dateFormats: this._localeStore.dateFormats() ?? undefined,
                 meta: this._runtimeContext.meta,
                 subjectKeys: this._responseSubject?.keys,
+                registryDocuments: this._registryDocuments,
             })));
             this._felContext.key = key;
         }
@@ -2385,13 +2398,14 @@ export class FormEngine {
             : input;
         const baseResult = wasmEvaluateDefinition(this.definition, data, wasmEvaluateDefinitionPayload({
             nowIso: this.nowISO(),
+            locale: this._runtimeContext.locale,
             previousResult,
             instances: this.instanceData,
             registryDocuments: this._registryDocuments,
             resolvedOptions: this.getResolvedOptions(),
             subjectType: this._responseSubject && (this._responseSubject.type ?? null),
             subjectKeys: this._responseSubject?.keys,
-        }), this._extensionFunctions);
+        }), this._extensionFunctions, this._extensionConstraints);
         const refusal = baseResult.validations.find(result => this.isCalculationRefusal(result.code));
         if (refusal && constructing) {
             throw new Error(String(refusal.message));
@@ -2458,6 +2472,7 @@ export class FormEngine {
         const evaluate = trigger === 'submit' ? wasmEvaluateFiled : wasmEvaluateDefinition;
         const result = evaluate(this.definition, data, wasmEvaluateDefinitionPayload({
             nowIso,
+            locale: this._runtimeContext.locale,
             trigger,
             previousResult: options.data === undefined ? this._fullResult : null,
             explanations: this._explanations.value,
@@ -2469,7 +2484,7 @@ export class FormEngine {
                 : this._responseSubject && (this._responseSubject.type ?? null),
             subjectKeys: this._responseSubject?.keys,
             ...(trigger === 'submit' ? { referencedRowKeys: this._referencedRowKeys } : {}),
-        }), this._extensionFunctions);
+        }), this._extensionFunctions, this._extensionConstraints);
         return trigger === 'submit' || result.refused ? result : this.shapedEvalResult(result);
     }
     resolveRepeatPath(itemName) {

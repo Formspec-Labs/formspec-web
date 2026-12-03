@@ -11,6 +11,24 @@ export interface FelExtensionHost {
 
 
 
+/** Host-supplied evaluators for Registry 1.1 `constraint` extensions (Core §8.1). */
+export interface ExtensionConstraintHost {
+    /** Returns whether this host evaluator handles `extensionName`. */
+    supports(extensionName: string): boolean;
+    /**
+     * Evaluate `extensionName` against JSON `valueJson` and optional JSON `configJson` at `itemPath`.
+     * Returns JSON `{ status: "pass" | "fail" | "unsupported", message?: string }`.
+     */
+    evaluate(
+    extensionName: string,
+    valueJson: string,
+    configJson: string | undefined,
+    itemPath: string,
+    ): string;
+}
+
+
+
 /**
  * One form's FEL state, resident across calls.
  *
@@ -174,7 +192,7 @@ export function evalFelWithTrace(expression: string, fields_json: string): strin
  * `context_json.subjectType` and `context_json.subjectKeys` supply the current Response's subject.
  * `extensions` resolves Definition calls to host extension functions (Core §3.12).
  */
-export function evaluateDefinition(definition_json: string, data_json: string, context_json?: string | null, extensions?: FelExtensionHost | null): string;
+export function evaluateDefinition(definition_json: string, data_json: string, context_json?: string | null, extensions?: FelExtensionHost | null, constraints?: ExtensionConstraintHost | null): string;
 
 /**
  * Prepare stable Response data and its submit verdict with the supplied clock.
@@ -183,7 +201,7 @@ export function evaluateDefinition(definition_json: string, data_json: string, c
  *
  * Returns an error for invalid JSON, invalid context, or data that do not settle.
  */
-export function evaluateFiled(definition_json: string, data_json: string, context_json?: string | null, extensions?: FelExtensionHost | null): string;
+export function evaluateFiled(definition_json: string, data_json: string, context_json?: string | null, extensions?: FelExtensionHost | null, constraints?: ExtensionConstraintHost | null): string;
 
 /**
  * Evaluate a standalone Screener Document against respondent inputs.
@@ -309,6 +327,11 @@ export function printFel(expression: string): string;
 export function resolveOptionSetsOnDefinition(definition_json: string): string;
 
 /**
+ * Resolve a terminology binding across loaded Registry documents with optional Ontology overrides.
+ */
+export function resolveVocabulary(registries_json: string, system: string, version?: string | null, filter_json?: string | null): string;
+
+/**
  * Rewrite FEL using assembly `RewriteMap` JSON (`fragmentRootKey`, `hostGroupKey`, `importedKeys`, `keyPrefix`).
  */
 export function rewriteFelForAssembly(expression: string, map_json: string): string;
@@ -383,8 +406,8 @@ export interface InitOutput {
     readonly evalFelWithContext: (a: number, b: number, c: number, d: number, e: number, f: number) => void;
     readonly evalFelWithContextTrace: (a: number, b: number, c: number, d: number, e: number, f: number) => void;
     readonly evalFelWithTrace: (a: number, b: number, c: number, d: number, e: number) => void;
-    readonly evaluateDefinition: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => void;
-    readonly evaluateFiled: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => void;
+    readonly evaluateDefinition: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => void;
+    readonly evaluateFiled: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => void;
     readonly evaluateScreenerDocument: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => void;
     readonly executeMappingDocument: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => void;
     readonly executeMappingRules: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => void;
@@ -414,6 +437,7 @@ export interface InitOutput {
     readonly planSchemaValidation: (a: number, b: number, c: number, d: number, e: number) => void;
     readonly printFel: (a: number, b: number, c: number) => void;
     readonly resolveOptionSetsOnDefinition: (a: number, b: number, c: number) => void;
+    readonly resolveVocabulary: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => void;
     readonly rewriteFelForAssembly: (a: number, b: number, c: number, d: number, e: number) => void;
     readonly rewriteFelReferences: (a: number, b: number, c: number, d: number, e: number) => void;
     readonly rewriteMessageTemplate: (a: number, b: number, c: number, d: number, e: number) => void;
