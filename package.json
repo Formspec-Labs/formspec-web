@@ -32,6 +32,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
+    "generate-source-api": "node scripts/generate-source-api.mjs ../formspec-server/schemas/formspec-server.openapi.json",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "npm run typecheck && npm run lint && vitest run && npm run test:photo-inspection",

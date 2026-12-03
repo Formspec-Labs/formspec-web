@@ -374,6 +374,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/forms/versions/publish-batch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["publish_form_versions_batch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/forms/{form_id}": {
         parameters: {
             query?: never;
@@ -2348,6 +2364,34 @@ export interface components {
          * @enum {string}
          */
         ProofVerdictState: "pass" | "fail" | "indeterminate";
+        /** @description One form and its publication material. */
+        PublishFormVersionBatchItem: {
+            app_graph_validation_report?: unknown;
+            component_document?: unknown;
+            component_graph?: unknown;
+            created_by: string;
+            definition: unknown;
+            /** @description Transitional compatibility field; must match the server-computed canonical hash. */
+            definition_hash?: string | null;
+            /** @description Transitional compatibility field; must match `definition.url` when present. */
+            definition_url?: string | null;
+            /** @description Transitional compatibility field; must match `definition.version` when present. */
+            definition_version?: string | null;
+            form_id: string;
+            host_evidence?: unknown;
+            /** @description The Locale documents the form is published with, one per locale code. */
+            locale_documents?: unknown[];
+            ontology?: unknown;
+            references?: unknown;
+            /** @description The Extension Registry documents pinned at publish (fs-20e3), preserving exact decimals. */
+            registry_documents?: Record<string, unknown>[];
+            runtime_config: unknown;
+            /**
+             * @description The Theme document the form is published with; the respondent renders it and the accessibility
+             *     check ran against it.
+             */
+            theme_document?: unknown;
+        };
         /** @description Request body for publishing a form version. */
         PublishFormVersionCommand: {
             app_graph_validation_report?: unknown;
@@ -2374,6 +2418,14 @@ export interface components {
              *     check ran against it.
              */
             theme_document?: unknown;
+        };
+        /** @description Request body for publishing multiple form versions together. */
+        PublishFormVersionsBatchCommand: {
+            items: components["schemas"]["PublishFormVersionBatchItem"][];
+        };
+        /** @description Versions from a committed batch in request order. */
+        PublishFormVersionsBatchView: {
+            versions: components["schemas"]["FormVersionView"][];
         };
         /** @description Request body for publishing or importing a filed Response directly into one scope. */
         PublishResponseCommand: {
@@ -4619,6 +4671,78 @@ export interface operations {
                 };
             };
             /** @description Storage unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    publish_form_versions_batch: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Opaque token; keep its exact bytes across retries of the same request. */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublishFormVersionsBatchCommand"];
+            };
+        };
+        responses: {
+            /** @description Published immutable form versions in request order */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublishFormVersionsBatchView"];
+                };
+            };
+            /** @description Invalid publish command */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A target form is missing or archived */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Publication conflicts with a retained version */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Publication refused. ACCESSIBILITY_ERRORS includes context.report. Filed Response projection errors include context.findings, context.instance, context.consumerUrl, and context.consumerVersion. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Storage unavailable, or ACCESSIBILITY_CHECK_UNAVAILABLE (with Retry-After) */
             503: {
                 headers: {
                     [name: string]: unknown;
