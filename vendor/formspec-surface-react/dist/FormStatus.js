@@ -155,8 +155,13 @@ const observationLabel = {
     unavailable: 'formStatusUnavailable',
 };
 const filingLabel = {
-    filed: 'formStatusFiled', returned: 'formStatusReturned', accepted: 'formStatusAccepted',
-    'closed-without-acceptance': 'formStatusClosedWithoutAcceptance', reopened: 'formStatusReopened',
+    filed: 'formStatusFiled',
+    returned: 'formStatusReturned',
+    accepted: 'formStatusAccepted',
+    'accepted-with-comments': 'formStatusAcceptedWithComments',
+    'best-and-final': 'formStatusBestAndFinal',
+    'closed-without-acceptance': 'formStatusClosedWithoutAcceptance',
+    reopened: 'formStatusReopened',
 };
 const refusalLabel = {
     'route-address-unavailable': 'formStatusAddressUnavailable',
@@ -196,7 +201,12 @@ function FormStatusRow({ row, observation, largest, context, text }) {
                 ? text(draft.form.ready === null ? 'formStatusReadinessUnavailable' : draft.form.ready ? 'formStatusReady' : 'formStatusInProgress')
                 : draft.status === 'absent' && filing.status !== 'none' ? text('formStatusUnavailable')
                     : text(observationLabel[draft.status]);
-    const completedReceipt = receipt && (receipt.status === 'filed' || receipt.status === 'accepted') && draft.status !== 'current'
+    const completedReceipt = receipt
+        && (receipt.status === 'filed'
+            || receipt.status === 'accepted'
+            || receipt.status === 'accepted-with-comments'
+            || receipt.status === 'best-and-final')
+        && draft.status !== 'current'
         ? receipt
         : undefined;
     const sections = row.status === 'ready' ? row.sections.map(section => {
@@ -431,7 +441,12 @@ export function FormStatus({ plan: originalPlan, context, level, text }) {
                 totals.toCheck = (totals.toCheck ?? 0) + counts.toCheck;
         }
         const filedWithoutDraft = entries.some(({ observation: { draft, filing } }) => draft.status === 'absent' && 'receiptRef' in filing);
-        const isCompletedUnit = entries.some(({ observation: { draft, filing } }) => draft.status !== 'current' && 'receiptRef' in filing && (filing.status === 'filed' || filing.status === 'accepted'));
+        const isCompletedUnit = entries.some(({ observation: { draft, filing } }) => draft.status !== 'current'
+            && 'receiptRef' in filing
+            && (filing.status === 'filed'
+                || filing.status === 'accepted'
+                || filing.status === 'accepted-with-comments'
+                || filing.status === 'best-and-final'));
         if (isCompletedUnit)
             completedUnits++;
         if (!filedWithoutDraft && (!counts || counts.toFix === null || counts.toCheck === null))

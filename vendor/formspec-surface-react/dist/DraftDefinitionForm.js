@@ -14,6 +14,10 @@ function filingBannerLead(status) {
             return 'This filing was reopened for updates. Review any notes below before resubmitting.';
         case 'accepted':
             return 'This filing has been accepted.';
+        case 'accepted-with-comments':
+            return 'This filing has been accepted with comments. Review the notes below.';
+        case 'best-and-final':
+            return 'This filing is marked best and final and is locked from further revision.';
         case 'closed-without-acceptance':
             return 'This filing was closed without acceptance.';
         case 'filed':
@@ -224,7 +228,7 @@ export function DraftDefinitionForm({ input, session, children, }) {
             || filing.status === 'reopened'
             || filing.comments.length > 0
             || allowReviseFiled));
-        return _jsxs(_Fragment, { children: [controls, showFilingBanner && filing && (_jsxs("section", { className: "fs-surface-filing-banner", "data-filing-status": filing.status, role: "region", "aria-label": filingStatusLabel(filing.status, strings), children: [_jsxs("div", { className: "fs-surface-filing-banner__header", children: [_jsx("span", { className: "fs-surface-filing__badge", "data-filing-status": filing.status, children: filingStatusLabel(filing.status, strings) }), _jsx("p", { className: "fs-surface-filing-banner__lead", children: allowReviseFiled && (filing.status === 'filed' || filing.status === 'accepted')
+        return _jsxs(_Fragment, { children: [controls, showFilingBanner && filing && (_jsxs("section", { className: "fs-surface-filing-banner", "data-filing-status": filing.status, role: "region", "aria-label": filingStatusLabel(filing.status, strings), children: [_jsxs("div", { className: "fs-surface-filing-banner__header", children: [_jsx("span", { className: "fs-surface-filing__badge", "data-filing-status": filing.status, children: filingStatusLabel(filing.status, strings) }), _jsx("p", { className: "fs-surface-filing-banner__lead", children: allowReviseFiled && (filing.status === 'filed' || filing.status === 'accepted' || filing.status === 'accepted-with-comments')
                                         ? 'Revising a submitted filing. Your previously filed answers are loaded below.'
                                         : filingBannerLead(filing.status) })] }), _jsxs("p", { className: "fs-surface-filing__meta", "data-receipt-ref": "", children: ["Receipt reference: ", _jsx(FormattedReceiptRef, { reference: filing.receiptRef })] }), filing.comments.map((comment, index) => (_jsx("p", { className: "fs-surface-filing__comment", children: comment }, index)))] })), _jsx("div", { ref: form, role: "form", "aria-label": definition.title, tabIndex: -1, children: children(open.engine, open.writer) })] });
     }

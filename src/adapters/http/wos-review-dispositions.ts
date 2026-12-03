@@ -29,6 +29,8 @@ function parseCanonicalDispositionState(
   switch (value) {
     case 'returned':
     case 'accepted':
+    case 'accepted-with-comments':
+    case 'best-and-final':
     case 'closed-without-acceptance':
     case 'reopened':
       return value;

@@ -753,6 +753,126 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cases/{case_id}/review-export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Exports verified filings, dispositions, findings, and reopens strictly filtered to one subject. */
+        post: operations["case_subject_review_export"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{case_id}/review-memos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Authorized listing of multi-round review memo finding threads for one case. */
+        get: operations["case_review_memos_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{case_id}/review-memos/findings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Opens a new Round 1 action-required review finding anchored to an immutable filed Response. */
+        post: operations["case_review_finding_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{case_id}/review-memos/findings/{finding_id}/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Appends a respondent response or reviewer follow-up round entry to an open finding thread. */
+        post: operations["case_review_finding_entry_append"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{case_id}/review-memos/findings/{finding_id}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Transitions a review finding to `closed`, `after-action-recommended`, or `open`. */
+        post: operations["case_review_finding_resolve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{case_id}/subject-reopens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lists isolated single-subject reopen records associated with a case. */
+        get: operations["case_subject_reopens_list"];
+        put?: never;
+        /** Initiates an isolated reopen for one child subject without blocking or disclosing siblings. */
+        post: operations["case_subject_reopen_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{case_id}/subject-reopens/{reopen_id}/amendment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Links an immutable amended filed Response to an open isolated single-subject reopen record. */
+        post: operations["case_subject_reopen_amendment_record"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/completion-exports": {
         parameters: {
             query?: never;
@@ -1545,6 +1665,26 @@ export interface components {
              */
             reportType: "AiOverrideRateRow";
         };
+        /**
+         * @description Request appending a respondent response or reviewer follow-up round entry to an open review finding.
+         * @example {
+         *       "body": "Attached updated calculation reconciling the reported line item.",
+         *       "entryKind": "respondent-response"
+         *     }
+         */
+        AppendReviewEntryRequest: {
+            /** @description Optional ADR 0170 SHA-256 handoff hash pairing with `amendedResponseId`. */
+            amendedResponseHash?: string;
+            /** @description Optional identifier of an amended filed Response submitted in response to this finding. */
+            amendedResponseId?: string;
+            /** @description Human-readable response or follow-up comment. */
+            body: string;
+            /**
+             * @description Kind of entry to append (`respondent-response` answers the current round; `reviewer-follow-up` or `action-required` opens the next round after a respondent response).
+             * @enum {string}
+             */
+            entryKind: "action-required" | "respondent-response" | "reviewer-follow-up";
+        };
         /** @description Single agent's role in this case as projected for the applicant view (EU AI Act Art. 13; OMB M-24-10; ai-integration.md §12.1-§12.2 line 592-604). The applicant has the right to know that AI participated and in what capacity, but NOT to know the model identifier, version, internal autonomy posture, or proprietary configuration. This shape carries only the disclosure-load-bearing fields. */
         ApplicantAgentSummary: {
             /** @description Reported calibrated confidence of the agent's contribution to this case in [0,1]. Optional — surfaced only when the agent reported a confidence and disclosure policy permits showing it; absent otherwise. */
@@ -2114,12 +2254,14 @@ export interface components {
         /**
          * @description Closed canonical surface posture derived from a deployment-configured WOS outcome URI. Distinct from FormSpec Core ResponseStatus.
          * @example accepted
+         * @example accepted-with-comments
+         * @example best-and-final
          * @example returned
          * @example closed-without-acceptance
          * @example reopened
          * @enum {string}
          */
-        CanonicalDispositionState: "returned" | "accepted" | "closed-without-acceptance" | "reopened";
+        CanonicalDispositionState: "returned" | "accepted" | "accepted-with-comments" | "best-and-final" | "closed-without-acceptance" | "reopened";
         /** @description Closed CaseAlternative shape from Governance native reference execution. */
         CaseAlternative: {
             /** @description Scalar replacements evaluated together on a private clone of the retained snapshot. */
@@ -2372,6 +2514,25 @@ export interface components {
             /** @description Independently authorized retained filing process URN. */
             processId: string;
         };
+        /**
+         * @description Authorized listing of multi-round review memo finding threads for one WOS case.
+         * @example {
+         *       "caseLedgerId": "urn:wos:example_case_01jqrpd32jf8xtx9qxkkv3rqsc",
+         *       "findings": [],
+         *       "parentResponseHash": "sha256:abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789",
+         *       "parentResponseId": "resp_01j9example0000000000000000"
+         *     }
+         */
+        CaseReviewMemoResponse: {
+            /** @description Authorized WOS case ledger URN. */
+            caseLedgerId: components["schemas"]["WosResourceUrn"];
+            /** @description Chronological review finding threads recorded for this case. */
+            findings: components["schemas"]["ReviewFinding"][];
+            /** @description Verified ADR 0170 SHA-256 handoff hash of the case's filed parent Response. */
+            parentResponseHash: string;
+            /** @description Verified filed parent Response identifier for this case. */
+            parentResponseId: string;
+        };
         /** @description Single field-level case-state mutation event (ADR 0082 D-6). Replaces the explicit anti-design `caseStateMutations: Record<string, unknown>` from the prior `case-portal/src/ports/types.ts`: the wire shape requires `fieldPath`, `newValue`, `mutationKind`, and `verificationLevel`, so an open-taxonomy mutation bag is structurally inexpressible. */
         CaseStateMutation: {
             /** @description Actor URN that authored or attested the mutation. OPTIONAL when the runtime cannot canonically resolve a single actor (for example a `computed` mutation derived purely from prior case state). */
@@ -2414,6 +2575,19 @@ export interface components {
          * @enum {unknown}
          */
         CaseStatus: "active" | "closed" | "genesis";
+        /**
+         * @description Authorized listing of isolated single-subject reopen records associated with a case.
+         * @example {
+         *       "caseLedgerId": "urn:wos:example_case_01jqrpd32jf8xtx9qxkkv3rqsc",
+         *       "items": []
+         *     }
+         */
+        CaseSubjectReopensResponse: {
+            /** @description Authorized WOS case ledger URN. */
+            caseLedgerId: components["schemas"]["WosResourceUrn"];
+            /** @description Chronological isolated subject reopen records for this case. */
+            items: components["schemas"]["SubjectReopenRecord"][];
+        };
         /** @description Staff case view returned by `GET /api/v1/cases/{case_id}` per CBR §4.5. Keyed by the durable case ledger; aggregates every bound workflow process URN and the merged provenance event stream. The `processes` array carries process URNs only (full process projections live at `GET /api/v1/cases/{case_id}/processes/{process_id}`). The `events` array is the merged time-ordered stream across direct-append rows and every bound process's per-process provenance. `lastUpdated` is the timestamp of the most recent event (or the case-ledger genesis timestamp when no events exist beyond genesis). Replay-vs-projection byte-identity is required for the Phase 5 N:1 conformance fixture; `audienceProjection` is the only allowed asymmetry between the two read paths. */
         CaseView: {
             /** @description Audience-projection metadata. Optional; the only allowed asymmetry between replay-read and projection-read for the byte-identity fixture. */
@@ -2908,6 +3082,67 @@ export interface components {
             input: components["schemas"]["ReportInput"];
             /** @description Optional caller-supplied timeout ceiling in seconds for this run. Reports can scan up to `maxResults: 100000` rows, so a stuck runner must not stay `running` indefinitely; this ceiling bounds wall-clock execution. The server enforces a default of 3600 seconds when omitted; callers MAY raise it up to 86400 seconds (24 hours) -- the server applies a per-deployment ceiling and clamps higher requests downward without rejection. The resolved value is server-stamped on the resulting `ReportRun.maxDurationSeconds` so callers can see what was applied. Exceeding the ceiling at runtime transitions the run to `status == failed` with `failure.wosErrorCode == "WOS-1408"` (timeout exceeded). */
             maxDurationSeconds?: number;
+        };
+        /**
+         * @description Request opening a new Round 1 action-required review finding against an immutable filed Response.
+         * @example {
+         *       "body": "Provide supporting breakdown for line item total.",
+         *       "itemLabel": "Summary Total Amount",
+         *       "itemPath": "/summary/totalAmount",
+         *       "maxRounds": 3,
+         *       "responseHash": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+         *       "responseId": "resp_01j9example0000000000000001"
+         *     }
+         */
+        CreateReviewFindingRequest: {
+            /** @description Round 1 action-required prompt recorded by the reviewer. */
+            body: string;
+            /** @description Optional human-readable label for the reviewed item. */
+            itemLabel?: string;
+            /** @description RFC 6901 JSON Pointer rooted at Response.data identifying the reviewed item. */
+            itemPath: string;
+            /** @description Optional maximum review round bound (for example, 3). */
+            maxRounds?: number;
+            /** @description Exact ADR 0170 SHA-256 handoff hash of the immutable filed Response. */
+            responseHash: string;
+            /** @description Exact immutable filed Response identifier (parent or pinned child). */
+            responseId: string;
+            /** @description Optional verified subject identity scoping this finding to a specific subject. */
+            subject?: components["schemas"]["PinnedSubject"];
+        };
+        /**
+         * @description Request initiating an isolated reopen for one specific child subject and pinned filing.
+         * @example {
+         *       "reason": "Correct numeric reconciliation discrepancy for org-b.",
+         *       "responseHash": "sha256:fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210",
+         *       "responseId": "resp_01j9example0000000000000002",
+         *       "subject": {
+         *         "id": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+         *         "keys": [
+         *           {
+         *             "dataType": "string",
+         *             "key": "org_id",
+         *             "stringValue": "org-b"
+         *           }
+         *         ],
+         *         "type": "urn:example:subject:org-period"
+         *       }
+         *     }
+         */
+        CreateSubjectReopenRequest: {
+            /**
+             * Format: uri
+             * @description Optional deployment-configured outcome URI mapped to `reopened`. Defaults to the deployment's configured `reopened` outcome URI.
+             */
+            outcomeUri?: string;
+            /** @description Human-readable justification for reopening this subject. */
+            reason: string;
+            /** @description Exact ADR 0170 SHA-256 handoff hash of the target subject's filed Response. */
+            responseHash: string;
+            /** @description Exact filed Response identifier for the target subject. */
+            responseId: string;
+            /** @description Exact ADR 0172 subject identity to reopen in isolation. */
+            subject: components["schemas"]["PinnedSubject"];
         };
         /** @description Single criterion check recorded in a Reasoning-tier record (governance S6.2). */
         CriterionResult: {
@@ -3598,6 +3833,88 @@ export interface components {
         };
         /** @description Recognized native categories represented by the Facts tier; the five native explanation categories retain their named tier variants. */
         FactsTierReservedRecordKind: components["schemas"]["ReservedRecordKind"];
+        /**
+         * @description Request for a sibling-isolated review export filtered strictly to one exact ADR 0172 subject.
+         * @example {
+         *       "includeCanonicalResponse": false,
+         *       "includeDispositions": true,
+         *       "includeFindings": true,
+         *       "includeReopens": true,
+         *       "subject": {
+         *         "id": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+         *         "keys": [
+         *           {
+         *             "dataType": "string",
+         *             "key": "org_id",
+         *             "stringValue": "org-b"
+         *           }
+         *         ],
+         *         "type": "urn:example:subject:org-period"
+         *       }
+         *     }
+         */
+        FilteredSubjectReviewExportRequest: {
+            /** @description Include ADR 0170 verified canonical Response JSON for this subject's filings (requires `task.read` entitlement). Defaults to false. */
+            includeCanonicalResponse?: boolean;
+            /** @description Include verified review dispositions for this subject's filings. Defaults to true. */
+            includeDispositions?: boolean;
+            /** @description Include multi-round review memo findings scoped to this subject. Defaults to true. */
+            includeFindings?: boolean;
+            /** @description Include isolated reopen/amendment records for this subject. Defaults to true. */
+            includeReopens?: boolean;
+            /** @description Exact ADR 0172 subject identity to isolate and export. */
+            subject: components["schemas"]["PinnedSubject"];
+        };
+        /**
+         * @description Sibling-isolated review export strictly filtered to one exact subject, guaranteeing zero disclosure of sibling subjects.
+         * @example {
+         *       "canonicalResponses": [],
+         *       "caseLedgerId": "urn:wos:example_case_01jqrpd32jf8xtx9qxkkv3rqsc",
+         *       "dispositions": [],
+         *       "exportDigest": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+         *       "exportedAt": "2026-12-03T12:15:00Z",
+         *       "filings": [],
+         *       "findings": [],
+         *       "reopens": [],
+         *       "siblingIsolationVerified": true,
+         *       "subject": {
+         *         "id": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+         *         "keys": [
+         *           {
+         *             "dataType": "string",
+         *             "key": "org_id",
+         *             "stringValue": "org-b"
+         *           }
+         *         ],
+         *         "type": "urn:example:subject:org-period"
+         *       }
+         *     }
+         */
+        FilteredSubjectReviewExportResponse: {
+            /** @description Optional ADR 0170 verified canonical Responses for this subject when requested and authorized under `task.read`. */
+            canonicalResponses: components["schemas"]["SubjectExportCanonicalResponse"][];
+            /** @description Authorized WOS case ledger URN from which the per-subject review package was exported. */
+            caseLedgerId: components["schemas"]["WosResourceUrn"];
+            /** @description Verified review dispositions strictly matching this subject's filings. */
+            dispositions: components["schemas"]["ReviewDisposition"][];
+            /** @description Deterministic SHA-256 digest computed over canonical JSON of the exported subject payload. */
+            exportDigest: string;
+            /**
+             * Format: date-time
+             * @description UTC RFC 3339 timestamp when this filtered export was assembled.
+             */
+            exportedAt: string;
+            /** @description Verified filing references strictly matching the requested subject. */
+            filings: components["schemas"]["PinnedRecordReference"][];
+            /** @description Multi-round review memo findings strictly scoped to the requested subject. */
+            findings: components["schemas"]["ReviewFinding"][];
+            /** @description Isolated subject reopen/amendment records strictly matching the requested subject. */
+            reopens: components["schemas"]["SubjectReopenRecord"][];
+            /** @description True when every exported filing, disposition, finding, reopen, and response was strictly verified to match the requested subject with zero sibling disclosure. */
+            siblingIsolationVerified: boolean;
+            /** @description Exact ADR 0172 subject identity exported in this package. */
+            subject: components["schemas"]["PinnedSubject"];
+        };
         /** @description Single typed hold projection on a workflow process (governance S12). Carries the hold reason, expected duration (or the literal `indefinite` for legal-hold), and the resume trigger. Native holds have no independent identifier; the existing process hold route addresses an entry by its hold_idx. */
         HoldEntry: {
             /**
@@ -4945,6 +5262,22 @@ export interface components {
          */
         RecordOutputs: string[];
         /**
+         * @description Request linking an immutable amended filed Response to an open single-subject reopen record.
+         * @example {
+         *       "amendedResponseHash": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+         *       "amendedResponseId": "resp_01j9example0000000000000003",
+         *       "note": "Submitted corrected reconciliation values for org-b."
+         *     }
+         */
+        RecordSubjectAmendmentRequest: {
+            /** @description Exact ADR 0170 SHA-256 handoff hash of the amended filed Response. */
+            amendedResponseHash: string;
+            /** @description Exact identifier of the newly filed immutable amended Response. */
+            amendedResponseId: string;
+            /** @description Optional human-readable note summarizing the amendment. */
+            note?: string;
+        };
+        /**
          * Format: date-time
          * @description Actual processor timestamp of the original native provenance record, retained as an RFC 3339 timestamp without reinterpretation.
          * @example 2026-06-01T00:00:00Z
@@ -5151,6 +5484,19 @@ export interface components {
          */
         ReservedRecordKind: "actionExecuted" | "activationBlocked" | "actorTypeViolation" | "agentOutput" | "agentProvenanceAnnotation" | "agentStateTransition" | "agentVersionChange" | "amendmentAuthorized" | "appealFiled" | "arazzoStep" | "authorizationAttestation" | "authorizationRejected" | "autonomyCapped" | "autonomyComputed" | "autonomyDemotion" | "autonomyEscalation" | "autonomyViolation" | "calendarIgnored" | "callbackPending" | "callbackReceived" | "capabilityInvocation" | "caseCreated" | "caseStateMutation" | "circuitBreakerReset" | "circuitBreakerTripped" | "clockResolved" | "clockSkewObserved" | "clockStarted" | "commitAttemptFailure" | "compensationExecuted" | "compensationLogEntry" | "compensationScopeBoundary" | "confidenceDecay" | "confidenceViolation" | "configurationWarning" | "consistencyViolation" | "constraintTamperBlocked" | "continuationOfServicesActivated" | "contractValidation" | "convergenceCapReached" | "correctionAuthorized" | "cumulativeConfidenceViolation" | "dataMapping" | "dcrActivityExecuted" | "dcrRelationEvaluated" | "dcrResolutionError" | "dcrZoneViolation" | "delegationViolation" | "deonticBypass" | "deonticEvaluation" | "deonticResolution" | "deonticViolation" | "determinationAmended" | "determinationCounterfactual" | "determinationReasoning" | "determinationRescinded" | "dispositiveViolation" | "driftAlert" | "driftReclassification" | "equityAlert" | "escalationPending" | "eventConsumed" | "eventEmitted" | "fallbackAttempt" | "fallbackTerminal" | "fallbackTriggered" | "forEachCompleted" | "forEachIterationCompleted" | "forEachIterationStarted" | "groundTruthLabel" | "historyCleared" | "humanTaskCreated" | "idempotencyDedup" | "identityAttestation" | "immutabilityViolation" | "independentFirstEnforced" | "instanceMigrated" | "instanceResumed" | "instanceSuspended" | "instanceTerminated" | "intakeAccepted" | "intakeDeferred" | "intakeRejected" | "invalidDuration" | "keyRebind" | "legalHoldDestructionRejected" | "legalHoldPlaced" | "legalHoldReleased" | "migrationPinChanged" | "milestoneFired" | "narrativeTierRecorded" | "noteAdded" | "noticeSent" | "notificationSuppressed" | "onEntry" | "onExit" | "overrideRecorded" | "overrideViolation" | "parameterResolved" | "pipelineRejection" | "pipelineRiskProfile" | "pipelineStageCompleted" | "policyDecision" | "protocolViolation" | "proxyInvocation" | "reinstated" | "relationshipChanged" | "reportTimedOut" | "rescissionAuthorized" | "rightsViolation" | "samplingDecision" | "separationViolation" | "sessionPaused" | "shadowModeDivergence" | "signatureAdmissionFailed" | "signatureAffirmation" | "stateTransition" | "stepResultPersisted" | "taskCompleted" | "taskCreated" | "taskDismissed" | "taskDraftPersisted" | "taskFailed" | "taskPresented" | "taskResponseRejected" | "taskResponseSubmitted" | "taskSkipped" | "timerCancelled" | "timerCreated" | "timerFired" | "toleranceViolation" | "toolInvoked" | "toolViolation" | "unmatchedEvent" | "verificationReportProduced" | "zoneSatisfied" | "reasoningTierRecorded" | "counterfactualTierRecorded";
         /**
+         * @description Request transitioning a review finding to `closed`, `after-action-recommended`, or `open` with a resolution note.
+         * @example {
+         *       "body": "Accepted for current cycle; address reconciliation methodology in next cycle.",
+         *       "status": "after-action-recommended"
+         *     }
+         */
+        ResolveReviewFindingRequest: {
+            /** @description Mandatory human-readable rationale explaining the resolution or reopen decision. */
+            body: string;
+            /** @description Target finding status (`closed`, `after-action-recommended`, or `open`). */
+            status: components["schemas"]["ReviewFindingStatus"];
+        };
+        /**
          * @description Response payload submitted by the actor, carried as an opaque JSON value (typically an object). The structural contract for this value is the workflow's task contract (Kernel S7.2 + governance S10), resolved via the task's `contractRef`, `definitionUrl`, and `definitionVersion`. The reference server validates the payload against the resolved contract at submission time; this contract treats the value as opaque-shaped. The wire posture matches `CaseStateMutation.previousValue` / `newValue` and `EvaluationResult.mutations[].newValue` — any JSON value, validated downstream against the workflow.
          * @example {
          *       "applicantName": "Jane Doe",
@@ -5308,6 +5654,127 @@ export interface components {
             /** @description Verified, authorized review dispositions for matched filings. Unmatched, wrong-hash, or unauthorized filings are excluded without disclosing existence. */
             items: components["schemas"]["ReviewDisposition"][];
         };
+        /**
+         * @description Per-item multi-round review memo finding thread anchored to an immutable filed Response.
+         * @example {
+         *       "caseLedgerId": "urn:wos:example_case_01jqrpd32jf8xtx9qxkkv3rqsc",
+         *       "createdAt": "2026-12-03T12:00:00Z",
+         *       "createdBy": "actor:human:reviewer-1",
+         *       "currentRound": 1,
+         *       "entries": [
+         *         {
+         *           "authorRef": "actor:human:reviewer-1",
+         *           "body": "Provide supporting breakdown for line item total.",
+         *           "entryId": "entry-1",
+         *           "entryKind": "action-required",
+         *           "recordedAt": "2026-12-03T12:00:00Z",
+         *           "round": 1
+         *         }
+         *       ],
+         *       "findingId": "finding-001",
+         *       "itemLabel": "Summary Total Amount",
+         *       "itemPath": "/summary/totalAmount",
+         *       "maxRounds": 3,
+         *       "responseHash": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+         *       "responseId": "resp_01j9example0000000000000001",
+         *       "status": "open",
+         *       "updatedAt": "2026-12-03T12:00:00Z"
+         *     }
+         */
+        ReviewFinding: {
+            /** @description Authorized WOS case ledger URN owning this review memo. */
+            caseLedgerId: components["schemas"]["WosResourceUrn"];
+            /**
+             * Format: date-time
+             * @description UTC RFC 3339 timestamp when the finding was opened.
+             */
+            createdAt: string;
+            /** @description Canonical actor URN that opened this finding. */
+            createdBy: components["schemas"]["ActorRef"];
+            /** @description Current 1-based round number for this finding thread. */
+            currentRound: number;
+            /** @description Chronological immutable entries recorded across review rounds. */
+            entries: components["schemas"]["ReviewFindingEntry"][];
+            /** @description Stable unique finding identifier within the case. */
+            findingId: string;
+            /** @description Optional human-readable label naming the reviewed section or item. */
+            itemLabel?: string;
+            /** @description RFC 6901 JSON Pointer rooted at Response.data identifying the reviewed item (or `/` for filing-level findings). */
+            itemPath: string;
+            /** @description Optional maximum number of review rounds permitted on this finding before resolution. */
+            maxRounds?: number;
+            /**
+             * Format: date-time
+             * @description Optional UTC RFC 3339 timestamp when the finding reached a resolved status.
+             */
+            resolvedAt?: string;
+            /** @description Optional canonical actor URN that resolved this finding. */
+            resolvedBy?: components["schemas"]["ActorRef"];
+            /** @description Verified ADR 0170 SHA-256 handoff hash of the immutable filed Response. */
+            responseHash: string;
+            /** @description Exact immutable filed Response identifier anchored by this finding. */
+            responseId: string;
+            /** @description Current resolution status of the finding (`open`, `closed`, or `after-action-recommended`). */
+            status: components["schemas"]["ReviewFindingStatus"];
+            /** @description Optional verified ADR 0172 subject identity scoping this finding to a specific subject. */
+            subject?: components["schemas"]["PinnedSubject"];
+            /**
+             * Format: date-time
+             * @description UTC RFC 3339 timestamp of the latest thread entry or status change.
+             */
+            updatedAt: string;
+        };
+        /**
+         * @description One immutable chronological entry inside a multi-round per-item review finding thread.
+         * @example {
+         *       "authorRef": "actor:human:reviewer-1",
+         *       "body": "Provide supporting breakdown for line item total.",
+         *       "entryId": "entry-1",
+         *       "entryKind": "action-required",
+         *       "recordedAt": "2026-12-03T12:00:00Z",
+         *       "round": 1
+         *     }
+         */
+        ReviewFindingEntry: {
+            /** @description Optional ADR 0170 SHA-256 handoff hash of the amended filed Response. */
+            amendedResponseHash?: string;
+            /** @description Optional identifier of an amended immutable filed Response addressing this finding. */
+            amendedResponseId?: string;
+            /** @description Canonical actor URN that recorded this thread entry. */
+            authorRef: components["schemas"]["ActorRef"];
+            /** @description Human-readable review memo finding, respondent response, follow-up, or resolution prose. */
+            body: string;
+            /** @description Stable unique identifier for this thread entry within the finding. */
+            entryId: string;
+            /** @description Role and turn classification of this entry in the multi-round exchange. */
+            entryKind: components["schemas"]["ReviewFindingEntryKind"];
+            /** @description Optional WOS case-ledger provenance record URN anchoring this entry. */
+            provenanceRecordRef?: components["schemas"]["WosResourceUrn"];
+            /**
+             * Format: date-time
+             * @description UTC RFC 3339 timestamp when this entry was recorded.
+             */
+            recordedAt: string;
+            /** @description 1-based review cycle round number for this entry. */
+            round: number;
+        };
+        /**
+         * @description Closed kind classifying each immutable round entry inside a review finding thread.
+         * @example action-required
+         * @example respondent-response
+         * @example reviewer-follow-up
+         * @example resolution
+         * @enum {string}
+         */
+        ReviewFindingEntryKind: "action-required" | "respondent-response" | "reviewer-follow-up" | "resolution";
+        /**
+         * @description Closed lifecycle status of a per-item review finding thread.
+         * @example open
+         * @example closed
+         * @example after-action-recommended
+         * @enum {string}
+         */
+        ReviewFindingStatus: "open" | "closed" | "after-action-recommended";
         /**
          * @description Closed-with-vendor-extension review-protocol classification (governance §4.1 Protocol Definitions, §4.2 Protocol Combination; workflow-governance.md:248-260). Reserved literals: `independentFirst` (the reviewer's independent assessment MUST be recorded before any agent/upstream recommendation is accessible — §4.2 enforcement obligation); `considerOpposite` (the reviewer is required to consider the opposite outcome before settling); `calibratedConfidence` (the reviewer's confidence is calibrated against historical accuracy); `dualBlind` (two independent reviewers without cross-visibility); `unassisted` (the reviewer is not exposed to upstream recommendations). Vendor extensions MUST use an `^x-[a-z][a-z0-9-]*$` prefix per ADR 0082 D-12.
          * @example independentFirst
@@ -5611,6 +6078,126 @@ export interface components {
             /** @description The draft reference; the request's `Idempotency-Key` must equal it. */
             draftRef: string;
         };
+        /**
+         * @description One ADR 0170 verified canonical Response included inside a filtered per-subject review export.
+         * @example {
+         *       "canonicalResponse": {
+         *         "$formspecResponse": "1.0",
+         *         "data": {
+         *           "declaredAmount": 42.5
+         *         },
+         *         "definitionUrl": "https://example.org/forms/org-report",
+         *         "definitionVersion": "1.0.0",
+         *         "id": "resp_01j9example0000000000000002",
+         *         "status": "completed"
+         *       },
+         *       "definitionUrl": "https://example.org/forms/org-report",
+         *       "definitionVersion": "1.0.0",
+         *       "responseHash": "sha256:fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210",
+         *       "responseId": "resp_01j9example0000000000000002"
+         *     }
+         */
+        SubjectExportCanonicalResponse: {
+            /**
+             * Format: date-time
+             * @description Optional UTC RFC 3339 acceptance timestamp.
+             */
+            acceptedAt?: string;
+            /** @description Exact canonical Response JSON preserving ADR 0170 decimal numbers. */
+            canonicalResponse: components["schemas"]["AcceptedResponse"];
+            /**
+             * Format: uri
+             * @description Exact Definition URL of the exported Response.
+             */
+            definitionUrl: string;
+            /** @description Exact Definition version of the exported Response. */
+            definitionVersion: string;
+            /** @description Verified ADR 0170 SHA-256 handoff hash of the canonical Response. */
+            responseHash: string;
+            /** @description Verified filed Response identifier. */
+            responseId: string;
+        };
+        /**
+         * @description Tamper-evident record reopening exactly one child subject's pinned filing without blocking or disclosing sibling subjects.
+         * @example {
+         *       "caseLedgerId": "urn:wos:example_case_01jqrpd32jf8xtx9qxkkv3rqsc",
+         *       "originalResponseHash": "sha256:fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210",
+         *       "originalResponseId": "resp_01j9example0000000000000002",
+         *       "outcomeUri": "https://example.org/outcomes/reopened",
+         *       "reason": "Correct numeric reconciliation discrepancy for org-b without holding back compliant siblings.",
+         *       "reopenId": "reopen-001",
+         *       "reopenedAt": "2026-12-03T12:10:00Z",
+         *       "reopenedBy": "actor:human:reviewer-1",
+         *       "status": "open",
+         *       "subject": {
+         *         "id": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+         *         "keys": [
+         *           {
+         *             "dataType": "string",
+         *             "key": "org_id",
+         *             "stringValue": "org-b"
+         *           },
+         *           {
+         *             "dataType": "integer",
+         *             "integerValue": 2025,
+         *             "key": "period"
+         *           }
+         *         ],
+         *         "type": "urn:example:subject:org-period"
+         *       }
+         *     }
+         */
+        SubjectReopenRecord: {
+            /**
+             * Format: date-time
+             * @description Optional UTC RFC 3339 timestamp when the amendment was linked.
+             */
+            amendedAt?: string;
+            /** @description Optional canonical actor URN that recorded the amendment linkage. */
+            amendedBy?: components["schemas"]["ActorRef"];
+            /** @description Optional ADR 0170 SHA-256 handoff hash of the linked amended Response. */
+            amendedResponseHash?: string;
+            /** @description Optional identifier of the newly filed immutable amended Response linked to this reopen. */
+            amendedResponseId?: string;
+            /** @description Parent or owning WOS case ledger URN where the reopen was initiated. */
+            caseLedgerId: components["schemas"]["WosResourceUrn"];
+            /** @description Verified ADR 0170 SHA-256 handoff hash of the original reopened Response. */
+            originalResponseHash: string;
+            /** @description Exact filed Response identifier reopened for this subject. */
+            originalResponseId: string;
+            /**
+             * Format: uri
+             * @description Optional deployment-configured reopen outcome URI recorded on the reopened decision record.
+             */
+            outcomeUri?: string;
+            /** @description Optional WOS case-ledger provenance record URN anchoring this reopen. */
+            provenanceRecordRef?: components["schemas"]["WosResourceUrn"];
+            /** @description Human-readable justification for reopening this specific subject. */
+            reason: string;
+            /** @description Stable unique identifier for this isolated subject reopen. */
+            reopenId: string;
+            /**
+             * Format: date-time
+             * @description UTC RFC 3339 timestamp when the reopen took effect.
+             */
+            reopenedAt: string;
+            /** @description Canonical actor URN that initiated the isolated reopen. */
+            reopenedBy: components["schemas"]["ActorRef"];
+            /** @description Current status of this isolated reopen (`open`, `amended`, or `completed`). */
+            status: components["schemas"]["SubjectReopenStatus"];
+            /** @description Exact ADR 0172 subject identity isolated by this reopen. */
+            subject: components["schemas"]["PinnedSubject"];
+            /** @description Optional child WOS case ledger URN when the reopened child filing has its own scoped case. */
+            targetCaseLedgerId?: components["schemas"]["WosResourceUrn"];
+        };
+        /**
+         * @description Closed lifecycle status of an isolated single-subject reopen record.
+         * @example open
+         * @example amended
+         * @example completed
+         * @enum {string}
+         */
+        SubjectReopenStatus: "open" | "amended" | "completed";
         /** @description Full public task projection (ADR 0082 D-3). Adds contract binding, draft state, and validation outcome to the `TaskListItem` core. The kernel runtime artifact `wos-process.schema.json#/$defs/ActiveTask` is prior art; this is greenfield (ADR 0082 D-15) so the projection diverges intentionally: identifiers are URNs (D-4), `status` is the closed user-facing taxonomy (not the kernel `created|assigned|claimed|...` set), and the form-rendering `context` block is not surfaced (clients fetch the form via `definitionUrl`/`definitionVersion`). */
         Task: {
             /** @description Actor URN currently responsible for this task. Updated on delegation or escalation. */
@@ -8627,6 +9214,723 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    case_subject_review_export: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Case ledger identifier, bare or `urn:wos:`. */
+                case_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FilteredSubjectReviewExportRequest"];
+            };
+        };
+        responses: {
+            /** @description Sibling-isolated per-subject review export package. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FilteredSubjectReviewExportResponse"];
+                };
+            };
+            /** @description Invalid case ID or subject selector. */
+            400: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Authentication required. */
+            401: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Caller lacks disposition read (or task read for canonical responses) authorization. */
+            403: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Case not found in scope. */
+            404: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Retained filing evidence failed ADR 0170 verification. */
+            409: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Authorization or Source could not reach a decision. */
+            503: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    case_review_memos_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Case ledger identifier, bare or `urn:wos:`. */
+                case_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized multi-round review memo findings. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaseReviewMemoResponse"];
+                };
+            };
+            /** @description Case identifier is malformed. */
+            400: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Authentication required. */
+            401: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Caller lacks disposition read authorization. */
+            403: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Case not found in scope. */
+            404: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Retained parent filing failed ADR 0170 verification. */
+            409: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Authorization could not reach a decision. */
+            503: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    case_review_finding_create: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Opaque token; keep its exact bytes across retries of the same request. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                /** @description Case ledger identifier, bare or `urn:wos:`. */
+                case_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateReviewFindingRequest"];
+            };
+        };
+        responses: {
+            /** @description Round 1 action-required finding created. */
+            201: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewFinding"];
+                };
+            };
+            /** @description Invalid finding payload or missing Idempotency-Key. */
+            400: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Authentication required. */
+            401: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Caller lacks case event append authorization. */
+            403: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Case or referenced filing not found in scope. */
+            404: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Filing hash mismatch, subject mismatch, or best-and-final lock conflict. */
+            409: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Authorization could not reach a decision. */
+            503: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    case_review_finding_entry_append: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Opaque token; keep its exact bytes across retries of the same request. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                /** @description Case ledger identifier, bare or `urn:wos:`. */
+                case_id: string;
+                /** @description Stable review finding identifier within the case. */
+                finding_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppendReviewEntryRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated multi-round review finding. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewFinding"];
+                };
+            };
+            /** @description Invalid entry payload or missing Idempotency-Key. */
+            400: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Authentication required. */
+            401: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Caller lacks case event append authorization. */
+            403: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Case or finding not found in scope. */
+            404: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Finding is resolved, maxRounds exceeded, or filing is locked best-and-final. */
+            409: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Authorization could not reach a decision. */
+            503: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    case_review_finding_resolve: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Opaque token; keep its exact bytes across retries of the same request. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                /** @description Case ledger identifier, bare or `urn:wos:`. */
+                case_id: string;
+                /** @description Stable review finding identifier within the case. */
+                finding_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResolveReviewFindingRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated review finding status. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewFinding"];
+                };
+            };
+            /** @description Invalid resolution payload or missing Idempotency-Key. */
+            400: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Authentication required. */
+            401: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Caller lacks case event append authorization. */
+            403: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Case or finding not found in scope. */
+            404: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Filing is locked best-and-final and cannot reopen finding. */
+            409: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Authorization could not reach a decision. */
+            503: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    case_subject_reopens_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Case ledger identifier, bare or `urn:wos:`. */
+                case_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Authorized isolated subject reopen records. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaseSubjectReopensResponse"];
+                };
+            };
+            /** @description Case identifier is malformed. */
+            400: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Authentication required. */
+            401: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Caller lacks disposition read authorization. */
+            403: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Case not found in scope. */
+            404: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Retained parent filing failed ADR 0170 verification. */
+            409: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Authorization could not reach a decision. */
+            503: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    case_subject_reopen_create: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Opaque token; keep its exact bytes across retries of the same request. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                /** @description Case ledger identifier, bare or `urn:wos:`. */
+                case_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateSubjectReopenRequest"];
+            };
+        };
+        responses: {
+            /** @description Isolated single-subject reopen recorded. */
+            201: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubjectReopenRecord"];
+                };
+            };
+            /** @description Invalid reopen payload, unconfigured outcome URI, or missing Idempotency-Key. */
+            400: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Authentication required. */
+            401: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Caller lacks case event append authorization. */
+            403: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Case or referenced subject filing not found in scope. */
+            404: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Filing hash/subject mismatch or best-and-final lock conflict. */
+            409: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Authorization could not reach a decision. */
+            503: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    case_subject_reopen_amendment_record: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Opaque token; keep its exact bytes across retries of the same request. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                /** @description Case ledger identifier, bare or `urn:wos:`. */
+                case_id: string;
+                /** @description Stable isolated subject reopen identifier within the case. */
+                reopen_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordSubjectAmendmentRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated isolated subject reopen with linked amendment. */
+            200: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubjectReopenRecord"];
+                };
+            };
+            /** @description Invalid amendment payload or missing Idempotency-Key. */
+            400: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Authentication required. */
+            401: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Caller lacks case event append authorization. */
+            403: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Case or reopen record not found in scope. */
+            404: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Reopen closed, subject/hash mismatch, or best-and-final lock conflict. */
+            409: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Authorization could not reach a decision. */
+            503: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
             };
         };
     };

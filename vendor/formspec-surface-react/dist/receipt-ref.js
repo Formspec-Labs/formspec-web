@@ -5,6 +5,8 @@ const FILING_STATUS_STRING_KEYS = {
     filed: 'formStatusFiled',
     returned: 'formStatusReturned',
     accepted: 'formStatusAccepted',
+    'accepted-with-comments': 'formStatusAcceptedWithComments',
+    'best-and-final': 'formStatusBestAndFinal',
     'closed-without-acceptance': 'formStatusClosedWithoutAcceptance',
     reopened: 'formStatusReopened',
 };
