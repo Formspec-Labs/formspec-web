@@ -1,5 +1,6 @@
 import { ACCEPTED_RESPONSE_REVIEW_DELIVERY_CONTRACT_ID, ACCEPTED_RESPONSE_REVIEW_RENDERED_CONFIG_NODES_V011, RESPONSE_REVIEW_DELIVERY_CONTRACT_ID, RESPONSE_REVIEW_RENDERED_CONFIG_NODES, } from './response-review-metadata.js';
 import { SIGNING_CEREMONY_DELIVERY_CONTRACT_ID, SIGNING_CEREMONY_RENDERED_CONFIG_NODES, } from './signing-ceremony-metadata.js';
+import { AUTHORIZED_EXPORT_DELIVERY_CONTRACT_ID, AUTHORIZED_EXPORT_RENDERED_CONFIG_NODES, DESIGNATION_CONFIRMATION_DELIVERY_CONTRACT_ID, DESIGNATION_CONFIRMATION_RENDERED_CONFIG_NODES, ENTITY_CLOSURE_GUARD_DELIVERY_CONTRACT_ID, ENTITY_CLOSURE_GUARD_RENDERED_CONFIG_NODES, REVIEW_QUEUE_DELIVERY_CONTRACT_ID, REVIEW_QUEUE_RENDERED_CONFIG_NODES, } from './workflow-widgets-metadata.js';
 /** Registry inventory entries required by the generic shell state renderer (`widget-state.tsx`). */
 export const MODULE_WIDGET_STATE_RENDERED_CONFIG_NODES = [
     { pointerPattern: '/stateViews/*', kind: 'module-widget-state-view' },
@@ -59,6 +60,10 @@ export function starterWidgetContracts(options = {}) {
     const receiptPanel = contract(RECEIPT_PANEL_DELIVERY_CONTRACT_ID, RECEIPT_PANEL_RENDERED_CONFIG_NODES);
     const signingCeremony = contract(SIGNING_CEREMONY_DELIVERY_CONTRACT_ID, SIGNING_CEREMONY_RENDERED_CONFIG_NODES);
     const ceremonyFrame = contract(CEREMONY_FRAME_DELIVERY_CONTRACT_ID, CEREMONY_FRAME_RENDERED_CONFIG_NODES);
+    const reviewQueue = contract(REVIEW_QUEUE_DELIVERY_CONTRACT_ID, REVIEW_QUEUE_RENDERED_CONFIG_NODES);
+    const designationConfirmation = contract(DESIGNATION_CONFIRMATION_DELIVERY_CONTRACT_ID, DESIGNATION_CONFIRMATION_RENDERED_CONFIG_NODES);
+    const entityClosureGuard = contract(ENTITY_CLOSURE_GUARD_DELIVERY_CONTRACT_ID, ENTITY_CLOSURE_GUARD_RENDERED_CONFIG_NODES);
+    const authorizedExport = contract(AUTHORIZED_EXPORT_DELIVERY_CONTRACT_ID, AUTHORIZED_EXPORT_RENDERED_CONFIG_NODES);
     return {
         AcceptedResponseReview: acceptedReview,
         'x-accepted-response-review': acceptedReview,
@@ -74,5 +79,13 @@ export function starterWidgetContracts(options = {}) {
         'x-signing-ceremony': signingCeremony,
         CeremonyFrame: ceremonyFrame,
         'x-ceremony-frame': ceremonyFrame,
+        ReviewQueue: reviewQueue,
+        'x-review-queue': reviewQueue,
+        DesignationConfirmation: designationConfirmation,
+        'x-designation-confirmation': designationConfirmation,
+        EntityClosureGuard: entityClosureGuard,
+        'x-entity-closure-guard': entityClosureGuard,
+        AuthorizedExport: authorizedExport,
+        'x-authorized-export': authorizedExport,
     };
 }

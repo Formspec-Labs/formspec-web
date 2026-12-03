@@ -6,7 +6,13 @@ export function planExperienceUnit(input) {
     else {
         const sourceMatches = (input.experienceHandles ?? []).filter((handle) => handle.experienceRef === input.experienceRef);
         if (sourceMatches.length !== 1) {
-            return { unitRef: input.unitRef, status: 'unresolved', needs: [] };
+            return {
+                unitRef: input.unitRef,
+                status: 'unresolved',
+                needs: [],
+                workflowRole: 'rationale',
+                workflowStatus: 'rationale',
+            };
         }
         const matched = sourceMatches[0];
         candidates = matched === undefined ? [] : [matched.document];
@@ -27,6 +33,8 @@ export function planExperienceUnit(input) {
             status: 'resolved',
             needs,
             unit,
+            workflowRole: 'rationale',
+            workflowStatus: 'rationale',
         };
         if (typeof unit.title === 'string')
             plan.title = unit.title;
@@ -34,5 +42,11 @@ export function planExperienceUnit(input) {
             plan.kind = unit.kind;
         return plan;
     }
-    return { unitRef: input.unitRef, status: 'unresolved', needs: [] };
+    return {
+        unitRef: input.unitRef,
+        status: 'unresolved',
+        needs: [],
+        workflowRole: 'rationale',
+        workflowStatus: 'rationale',
+    };
 }

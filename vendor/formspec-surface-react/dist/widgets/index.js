@@ -6,6 +6,7 @@ import { CeremonyFrame } from './ceremony-frame.js';
 import { ReceiptPanel } from './receipt-panel.js';
 import { QueueTable } from './queue-table.js';
 import { StructuredPanel } from './structured-panel.js';
+import { AuthorizedExport, DesignationConfirmation, EntityClosureGuard, ReviewQueue, } from './workflow-widgets.js';
 export * from './response-review.js';
 export { IntakeBanner } from './intake-banner.js';
 export { SigningCeremony, SIGNING_CEREMONY_CONFIG_SCHEMA, SIGNING_CEREMONY_REVIEW_SCHEMA, SIGNING_CEREMONY_WIDGET_SHAPE, SIGNING_CEREMONY_DELIVERY_CONTRACT_ID, SIGNING_CEREMONY_RENDERED_CONFIG_NODES } from './signing-ceremony.js';
@@ -15,6 +16,8 @@ export { QueueTable } from './queue-table.js';
 export { StructuredPanel, readStructuredPanelPath } from './structured-panel.js';
 export { WidgetEmptyState } from './empty-state.js';
 export { STRUCTURED_JSON_BLOCK_CONFIG_SCHEMA, STRUCTURED_PANEL_CONFIG_SCHEMA } from './structured-panel-metadata.js';
+export { AuthorizedExport, DesignationConfirmation, EntityClosureGuard, ReviewQueue, } from './workflow-widgets.js';
+export * from './workflow-widgets-metadata.js';
 /**
  * `widgetShape.widgetName` → component, for the starter set.
  *
@@ -34,12 +37,20 @@ export const STARTER_WIDGETS = {
     'x-receipt-panel': ReceiptPanel,
     'x-queue-panel': QueueTable,
     'x-structured-panel': StructuredPanel,
+    'x-review-queue': ReviewQueue,
+    'x-designation-confirmation': DesignationConfirmation,
+    'x-entity-closure-guard': EntityClosureGuard,
+    'x-authorized-export': AuthorizedExport,
     IntakeBanner,
     CeremonyFrame,
     SigningCeremony,
     ReceiptPanel,
     QueueTable,
     StructuredPanel,
+    ReviewQueue,
+    DesignationConfirmation,
+    EntityClosureGuard,
+    AuthorizedExport,
 };
 export * from './starter-contract-metadata.js';
 export function starterWidgetModule(moduleId, options = {}) {

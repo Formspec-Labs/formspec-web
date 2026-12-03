@@ -14,7 +14,7 @@ import { canonicalJsonIdentity as canonicalize } from './exact-json.ts';
 import { createFormEngine, preactReactiveRuntime, type IFormEngine, type RegistryEntry } from '@formspec-org/engine/render';
 import type { SemanticControlScope } from '@formspec-org/react';
 import { captureResponseFieldMetadata, composeSurfaceApp, matchRoute, routeHref, createThemeAuthority, createWidgetRegistry, dataSourceAvailableToWidget, dereferenceBundleExport, flattenRegistryEntries, planMatchedRoute, resolveDataSourceDescriptor, type BundleExport, type DataSourceDescriptor, type SlotPlan, type SurfaceStaticAssetResolver } from '@formspec-org/surface';
-import { RESPONSE_REVIEW_WIDGET_SHAPE, SIGNING_CEREMONY_WIDGET_SHAPE, STRUCTURED_PANEL_CONFIG_SCHEMA, STRUCTURED_PANEL_DELIVERY_CONTRACT_ID, STRUCTURED_PANEL_RENDERED_CONFIG_NODES, responseReviewHash, starterWidgetModule, type ResponseReviewData, type ResponseReviewOptions, type ResponseReviewState, type SurfaceWidgetModule } from '@formspec-org/surface-react';
+import { RESPONSE_REVIEW_WIDGET_SHAPE, SIGNING_CEREMONY_WIDGET_SHAPE, STRUCTURED_PANEL_CONFIG_SCHEMA, STRUCTURED_PANEL_DELIVERY_CONTRACT_ID, STRUCTURED_PANEL_RENDERED_CONFIG_NODES, WORKFLOW_WIDGET_SHAPES, responseReviewHash, starterWidgetModule, type ResponseReviewData, type ResponseReviewOptions, type ResponseReviewState, type SurfaceWidgetModule } from '@formspec-org/surface-react';
 import { targetDefinitionMatches, type FormDefinition, type FormResponse, type LocaleDocument, type ScreenerDocument, type ValidationReport, type ValidationProfile } from '@formspec-org/types';
 import type { AttachmentStore } from '../ports/attachment-store.ts';
 import type { DraftKey, RecoveredDraftInitialization } from '../ports/draft-store.ts';
@@ -281,10 +281,15 @@ export function createNativePackageSigningHost(policy: NativePackageSigningHostP
       const isStructuredPanel = candidateShape.deliveryContractId === STRUCTURED_PANEL_DELIVERY_CONTRACT_ID
         && same(candidateShape.props, STRUCTURED_PANEL_CONFIG_SCHEMA)
         && same(candidateShape.renderedConfigNodes, STRUCTURED_PANEL_RENDERED_CONFIG_NODES);
+      const isWorkflowWidget = WORKFLOW_WIDGET_SHAPES.some(shape =>
+        candidateShape.widgetName === shape.widgetName
+        && candidateShape.deliveryContractId === shape.deliveryContractId
+        && same(candidateShape.props, shape.props)
+        && same(candidateShape.renderedConfigNodes, shape.renderedConfigNodes));
       const isAllowedShape = policy.allowedWidgetShapes?.some(allowed => same(candidateShape, allowed)) ?? false;
       const isDomainWidget = policy.domainWidgetModules?.some(module => module.moduleId === slot.key.moduleId
         && Object.hasOwn(module.widgets, slot.key.widgetName)) ?? false;
-      if (!isStructuredPanel && !isAllowedShape && !isDomainWidget && slot.key.moduleId === policy.moduleId) {
+      if (!isStructuredPanel && !isWorkflowWidget && !isAllowedShape && !isDomainWidget && slot.key.moduleId === policy.moduleId) {
         throw new Error('native-widget-shape-unadmitted');
       }
     }

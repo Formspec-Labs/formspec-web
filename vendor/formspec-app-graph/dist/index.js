@@ -23,7 +23,7 @@ export { collectRenderedNeedTraceNodes, RENDERED_NEED_TRACE_CODES, runRenderedNe
 export { DOCUMENT_LINT_ORIGIN, lintPathToJsonPointer, documentLintDiagnostics, documentLintValidator, } from './document-lint.js';
 export { validateScreenerSurfaceTargets, } from './screener-surface-targets.js';
 export { validateSurfaceDefinitionSlots, } from './surface-definition-slots.js';
-export { validateSurfaceExperienceUnits, } from './surface-experience-units.js';
+export { SURFACE_EXPERIENCE_UNIT_CODES, validateSurfaceExperienceUnits, } from './surface-experience-units.js';
 export { CLOSED_RESPONSE_ACTION_INTENTS, validateSurfaceResponseActionTriggers, } from './surface-response-action-triggers.js';
 export { routeHasWidgetActionSource, validateSurfaceWidgetActions, } from './surface-widget-actions.js';
 export { STRUCTURED_PANEL_CONTRACT_CODES, structuredPanelConfirmationAdmission, validateStructuredPanelContracts, } from './structured-panel-contracts.js';

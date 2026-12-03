@@ -34,6 +34,8 @@ export interface ExperienceNeedSummary {
     id: string;
     description?: string;
 }
+export type ExperienceUnitWorkflowRole = 'rationale' | 'interactive-workflow';
+export type ExperienceUnitWorkflowStatus = 'rationale' | 'bound' | 'unbound';
 export interface ExperienceUnitPlan {
     unitRef: string;
     status: 'resolved' | 'unresolved';
@@ -46,6 +48,16 @@ export interface ExperienceUnitPlan {
      */
     needs: readonly ExperienceNeedSummary[];
     unit?: ExperienceUnit;
+    /** Authored slot role; defaults to 'rationale'. */
+    workflowRole: ExperienceUnitWorkflowRole;
+    /** Whether an interactive workflow is bound to sibling interactive slots or fails closed. */
+    workflowStatus: ExperienceUnitWorkflowStatus;
+    /** Sibling interactive slot IDs named by binding.implementedBy when role is 'interactive-workflow'. */
+    implementedBy?: readonly string[];
+    /** Resolved unit actionRefs not bound by any interactive slot on the route. */
+    unboundActionRefs?: readonly string[];
+    /** Machine-readable refusal reason when workflowStatus is 'unbound'. */
+    workflowReason?: string;
 }
 export interface ExperienceUnitPlanInput {
     unitRef: string;
