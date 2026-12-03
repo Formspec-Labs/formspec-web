@@ -59,10 +59,7 @@ const SOURCE_BIN =
   process.env.LIVE_JOURNEY_SOURCE_BIN ??
   path.join(CARGO_TARGET_DIR, 'debug/examples/live_journey_source');
 
-const CSBG_FIXTURE_DIR = path.join(
-  REPO_ROOT,
-  'tools/deployment-tools/examples/packages/csbg-federal-review',
-);
+const reviewerBundleFile = process.env.LIVE_JOURNEY_REVIEW_BUNDLE_FILE;
 
 const RESPONDENT_SURFACE_URL = 'https://example.org/apps/live-journey/surface/respondent';
 const RESPONDENT_REGISTRY_URL = 'https://example.org/apps/live-journey/registry/respondent';
@@ -79,6 +76,11 @@ let respondentBundle: BundleExport;
 let reviewerBundle: BundleExport;
 
 async function startLiveHost(): Promise<{ proc: ChildProcessWithoutNullStreams; banner: HostBanner }> {
+  if (!process.env.LIVE_JOURNEY_REVIEW_DEF_FILE
+    || !process.env.LIVE_JOURNEY_REVIEW_MAPPING_FILE
+    || !process.env.LIVE_JOURNEY_REVIEW_WORKFLOW_FILE) {
+    throw new Error('Set the live journey reviewer Definition, mapping, and workflow files');
+  }
   const env: NodeJS.ProcessEnv = {
     ...process.env,
     LIVE_JOURNEY_PG_ADMIN_URL:
@@ -86,9 +88,6 @@ async function startLiveHost(): Promise<{ proc: ChildProcessWithoutNullStreams; 
       `postgres://${process.env.PGUSER?.trim() || process.env.USER?.trim() || 'postgres'}@127.0.0.1:5432/postgres`,
     LIVE_JOURNEY_SOURCE_BIN: SOURCE_BIN,
     LIVE_JOURNEY_CORS_ORIGIN: `http://127.0.0.1:${process.env.FORMSPEC_WEB_E2E_PORT ?? '5173'}`,
-    LIVE_JOURNEY_REVIEW_WORKFLOW_FILE: path.join(CSBG_FIXTURE_DIR, 'workflow.json'),
-    LIVE_JOURNEY_REVIEW_DEF_FILE: path.join(CSBG_FIXTURE_DIR, 'csbg-review.definition.json'),
-    LIVE_JOURNEY_REVIEW_MAPPING_FILE: path.join(CSBG_FIXTURE_DIR, 'csbg-review.case.mapping.json'),
     TMPDIR: '/private/tmp',
     NO_PROXY: '127.0.0.1,localhost',
   };
@@ -96,6 +95,8 @@ async function startLiveHost(): Promise<{ proc: ChildProcessWithoutNullStreams; 
   delete env.HTTPS_PROXY;
   delete env.http_proxy;
   delete env.https_proxy;
+  delete env.ALL_PROXY;
+  delete env.all_proxy;
 
   const proc = spawn(HOST_BIN, [], {
     env,
@@ -318,9 +319,10 @@ function buildRespondentBundle(def: FormDefinition): BundleExport {
 }
 
 function loadReviewerBundle(): BundleExport {
-  return JSON.parse(
-    fs.readFileSync(path.join(CSBG_FIXTURE_DIR, 'reviewer.surface.bundle.json'), 'utf8'),
-  ) as BundleExport;
+  if (!reviewerBundleFile) {
+    throw new Error('LIVE_JOURNEY_REVIEW_BUNDLE_FILE must name the reviewer bundle');
+  }
+  return JSON.parse(fs.readFileSync(reviewerBundleFile, 'utf8')) as BundleExport;
 }
 
 async function openConvergedPage(
@@ -413,6 +415,7 @@ test.describe('Converged Live Backend + Chromium Multi-Actor Journey', () => {
 
   test.beforeAll(async () => {
     test.setTimeout(120_000);
+    reviewerBundle = loadReviewerBundle();
     const started = await startLiveHost();
     hostProc = started.proc;
     banner = started.banner;
@@ -438,7 +441,6 @@ test.describe('Converged Live Backend + Chromium Multi-Actor Journey', () => {
     expect(filingDefinition?.url).toBeTruthy();
 
     respondentBundle = buildRespondentBundle(filingDefinition);
-    reviewerBundle = loadReviewerBundle();
   });
 
   test.afterAll(async () => {
