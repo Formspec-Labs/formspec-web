@@ -2,7 +2,7 @@ import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 /** @filedesc Mount an admitted Surface with browser navigation, Locale, and a shared masthead. */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { canonicalFiniteJson, matchRoute, responseSourceLoader, routeHref } from '@formspec-org/surface';
-import { SurfaceAppView, useSurfaceApp } from './SurfaceApp.js';
+import { normalizeRegistryEntries, SurfaceAppView, useSurfaceApp } from './SurfaceApp.js';
 import { pushBrowserAddress, splitSurfaceLocation, surfaceBrowserLocation, useSurfaceBrowserAddress, } from './browser-location.js';
 import { useBrowserAppearance } from './browser-appearance.js';
 import { resolveBrowserLocale } from './browser-locale.js';
@@ -17,6 +17,7 @@ function samePreviewSession(previous, current) {
     const after = current.adapters;
     return previous.scope === current.scope && previous.bundle === current.bundle &&
         before.draftStorage?.port === after.draftStorage?.port && before.responses === after.responses &&
+        normalizeRegistryEntries(before.draftStorage?.registryEntries) === normalizeRegistryEntries(after.draftStorage?.registryEntries) &&
         before.draftStorage?.author?.id === after.draftStorage?.author?.id &&
         before.draftStorage?.author?.name === after.draftStorage?.author?.name &&
         before.sessionGeneration === after.sessionGeneration;
@@ -48,6 +49,9 @@ export function BrowserSurfaceApp(input) {
     const port = draftStorage?.port;
     const localPort = isBrowserPort(port) ? port : undefined;
     const author = draftStorage?.author;
+    const model = useSurfaceApp({ ...props, bundle });
+    const overrideRegistryEntries = normalizeRegistryEntries(draftStorage?.registryEntries);
+    const sessionRegistryEntries = overrideRegistryEntries ?? model.registryEntries;
     // Native history can leave a dirty editor without running controlled navigation.
     // Keep its writer until the host replaces the edition's storage or identity.
     const [retained, retain] = useState(() => ({ editions: previewEditions, sessions: new Map() }));
@@ -64,7 +68,7 @@ export function BrowserSurfaceApp(input) {
     }
     const checkpoint = useRef({ checkpointPorts, previewEditions });
     useLayoutEffect(() => { checkpoint.current = { checkpointPorts, previewEditions }; }, [checkpointPorts, previewEditions]);
-    const liveSessions = useMemo(() => new Map(), [port, responses, props.sessionGeneration, author?.id, author?.name]);
+    const liveSessions = useMemo(() => new Map(), [port, responses, props.sessionGeneration, author?.id, author?.name, sessionRegistryEntries]);
     const sessions = previewEditions ? retained.sessions : liveSessions;
     const scope = draftStorage?.scope ?? previewScope;
     const drafts = useMemo(() => {
@@ -73,14 +77,17 @@ export function BrowserSurfaceApp(input) {
         const retained = sessions.get(scope);
         if (retained)
             return retained;
-        const session = createDraftSession({ scope, port, responses, definitions: bundle.definitions, ...(author && { author }) }, localPort, input => {
+        const session = createDraftSession({
+            scope, port, responses, definitions: bundle.definitions, ...(author && { author }),
+            registryEntries: sessionRegistryEntries,
+        }, localPort, input => {
             const current = checkpoint.current;
             const ports = current.previewEditions ? current.previewEditions.find(entry => entry.scope === scope)?.adapters.checkpointPorts : current.checkpointPorts;
             return ports?.(input) ?? input.ports;
         });
         sessions.set(scope, session);
         return session;
-    }, [scope, port, responses, bundle.definitions, sessions, localPort, author?.id, author?.name]);
+    }, [scope, port, responses, bundle.definitions, sessions, localPort, author?.id, author?.name, sessionRegistryEntries]);
     const attachedSessions = useRef(undefined);
     useEffect(() => {
         attachedSessions.current = sessions;
@@ -108,7 +115,6 @@ export function BrowserSurfaceApp(input) {
         };
         return withResponseLoader ? withResponseLoader(load) : load;
     }, [drafts, responses, withResponseLoader, bundle.definitions, props.dataSourceLoader]);
-    const model = useSurfaceApp({ ...props, bundle });
     const entry = model.app.entry ? routeHref(model.app.entry, props.routeParams) : undefined;
     const entryPath = entry?.refusal === undefined ? entry?.href : undefined;
     const atEntry = location?.path === '' ||

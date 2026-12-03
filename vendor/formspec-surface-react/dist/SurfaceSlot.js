@@ -177,7 +177,7 @@ export function SurfaceSlotFrame(props) {
         (plan.slotType !== 'experience-unit' || showExperienceNeeds);
     return (_jsxs("section", { className: "fs-surface-slot", "data-slot": plan.slotId, "data-slot-type": plan.slotType, ...needTraceAttributes(plan.needAnchors), ...(showsAuthoredTitle ? { 'aria-label': plan.title } : {}), children: [showsAuthoredTitle && !rendersOwnHeading(plan) && (_jsx(Heading, { level: plan.headingBaseLevel, className: "fs-surface-slot__title", children: plan.title })), _jsx(SurfaceSlot, { ...props })] }));
 }
-export function SurfaceSlot({ plan, formStatus, grant, route, strings, dataSourceLoader, dataSourceRevision, authorizeDataSource, validateDataSourcePayload, showExperienceNeeds = false, responseActionsDocuments, referencesDocuments, ontologyDocuments, transitions, widgetActionExecutor, widgetActionOutcomeStore, widgetActionCoordinator, runtimeGeneration, onWidgetActionReport, onRuntimeDiagnosticsChange, embedSlotPrefix, onSlotFormEngineChange, onSlotVisibilityChange, overviewDestination, reviewDestination, onSlotDraftAvailabilityChange, renderDefinitionForm, definitionActionInvoker, resolveSemanticControlScope, semanticOutputScope, onDefinitionActionResult, onActionCompleted, onAdvance, onScreenerTarget, checkScreenerTarget, screenerInstanceId, screenerCompletion, localeDocuments, activeLocale, formSession, activeSection, focusField, sectionNavigationActive, }) {
+export function SurfaceSlot({ plan, formStatus, grant, route, strings, dataSourceLoader, dataSourceRevision, authorizeDataSource, validateDataSourcePayload, showExperienceNeeds = false, responseActionsDocuments, referencesDocuments, ontologyDocuments, transitions, widgetActionExecutor, widgetActionOutcomeStore, widgetActionCoordinator, runtimeGeneration, onWidgetActionReport, onRuntimeDiagnosticsChange, embedSlotPrefix, onSlotFormEngineChange, onSlotVisibilityChange, overviewDestination, reviewDestination, onSlotDraftAvailabilityChange, renderDefinitionForm, definitionActionInvoker, resolveSemanticControlScope, semanticOutputScope, onDefinitionActionResult, onActionCompleted, onAdvance, onScreenerTarget, checkScreenerTarget, screenerInstanceId, screenerCompletion, localeDocuments, activeLocale, formSession, registryEntries, activeSection, focusField, sectionNavigationActive, }) {
     const reportSectionTitle = formSession?.workspace?.reportSectionTitle;
     const onSectionTitleChange = useCallback((title) => {
         reportSectionTitle?.(plan.slotId, title);
@@ -308,7 +308,7 @@ export function SurfaceSlot({ plan, formStatus, grant, route, strings, dataSourc
             // A resolved-but-undeclared widget still renders — the host supplied a
             // component. `WIDGET-UNDECLARED` is already in the plan's diagnostics
             // (§3.3): a shell MAY render it, and MUST say it did.
-            return (_jsx(SurfaceWidgetSlot, { plan: plan, grant: grant, route: route, strings: strings, dataSourceLoader: dataSourceLoader, draftSession: plan.draftReview ? formSession?.drafts : undefined, formStatus: plan.draftReview ? formStatus : undefined, reportSave: plan.draftReview ? formSession?.reportSave : undefined, localeDocuments: plan.draftReview ? localeDocuments : undefined, activeLocale: plan.draftReview ? activeLocale : undefined, focusAcknowledgement: plan.draftReview ? formSession?.workspace?.focusAcknowledgement : undefined, dataSourceRevision: dataSourceRevision, authorizeDataSource: authorizeDataSource, validateDataSourcePayload: validateDataSourcePayload, responseActionsDocuments: responseActionsDocuments ?? [], transitions: transitions ?? [], widgetActionExecutor: widgetActionExecutor, widgetActionOutcomeStore: widgetActionOutcomeStore, widgetActionCoordinator: widgetActionCoordinator, runtimeGeneration: runtimeGeneration ?? `${route.surfaceId}/${route.routeId}`, onWidgetActionReport: onWidgetActionReport, onRuntimeDiagnosticsChange: onRuntimeDiagnosticsChange, onAdvance: onAdvance, semanticOutputScope: slotSemanticOutputScope }));
+            return (_jsx(SurfaceWidgetSlot, { plan: plan, grant: grant, route: route, strings: strings, dataSourceLoader: dataSourceLoader, draftSession: plan.draftReview ? formSession?.drafts : undefined, registryEntries: plan.draftReview ? registryEntries : undefined, formStatus: plan.draftReview ? formStatus : undefined, reportSave: plan.draftReview ? formSession?.reportSave : undefined, localeDocuments: plan.draftReview ? localeDocuments : undefined, activeLocale: plan.draftReview ? activeLocale : undefined, focusAcknowledgement: plan.draftReview ? formSession?.workspace?.focusAcknowledgement : undefined, dataSourceRevision: dataSourceRevision, authorizeDataSource: authorizeDataSource, validateDataSourcePayload: validateDataSourcePayload, responseActionsDocuments: responseActionsDocuments ?? [], transitions: transitions ?? [], widgetActionExecutor: widgetActionExecutor, widgetActionOutcomeStore: widgetActionOutcomeStore, widgetActionCoordinator: widgetActionCoordinator, runtimeGeneration: runtimeGeneration ?? `${route.surfaceId}/${route.routeId}`, onWidgetActionReport: onWidgetActionReport, onRuntimeDiagnosticsChange: onRuntimeDiagnosticsChange, onAdvance: onAdvance, semanticOutputScope: slotSemanticOutputScope }));
         }
         case 'static-content': {
             const { content } = plan;
@@ -327,7 +327,7 @@ export function SurfaceSlot({ plan, formStatus, grant, route, strings, dataSourc
             // the host's grant — an embedded route cannot restore branding the host
             // refuses. Headings step down a level, which `planRoute` already decided;
             // this renders the level it was handed and re-derives nothing.
-            return (_jsx("div", { className: "fs-surface-embed", "data-embed-route": plan.routeRef, "data-embed-mode": plan.mode, children: plan.slots.map((child) => (_jsx(SurfaceSlotFrame, { plan: child, formStatus: formStatus, grant: grant, route: route, strings: strings, dataSourceLoader: dataSourceLoader, dataSourceRevision: dataSourceRevision, authorizeDataSource: authorizeDataSource, validateDataSourcePayload: validateDataSourcePayload, showExperienceNeeds: showExperienceNeeds, responseActionsDocuments: responseActionsDocuments, referencesDocuments: referencesDocuments, ontologyDocuments: ontologyDocuments, transitions: transitions, widgetActionExecutor: widgetActionExecutor, widgetActionOutcomeStore: widgetActionOutcomeStore, widgetActionCoordinator: widgetActionCoordinator, runtimeGeneration: runtimeGeneration, onWidgetActionReport: onWidgetActionReport, onRuntimeDiagnosticsChange: onRuntimeDiagnosticsChange, embedSlotPrefix: embedSlotPrefix ? `${embedSlotPrefix}/${plan.slotId}` : plan.slotId, onSlotFormEngineChange: onSlotFormEngineChange, onSlotVisibilityChange: onSlotVisibilityChange, overviewDestination: overviewDestination, renderDefinitionForm: renderDefinitionForm, resolveSemanticControlScope: resolveSemanticControlScope, semanticOutputScope: semanticOutputScope, onDefinitionActionResult: onDefinitionActionResult, onActionCompleted: onActionCompleted, screenerCompletion: screenerCompletion, checkScreenerTarget: checkScreenerTarget, onScreenerTarget: onScreenerTarget, screenerInstanceId: screenerInstanceId, localeDocuments: localeDocuments, activeLocale: activeLocale, formSession: formSession && { ...formSession, workspace: undefined }, onAdvance: onAdvance }, child.slotId))) }));
+            return (_jsx("div", { className: "fs-surface-embed", "data-embed-route": plan.routeRef, "data-embed-mode": plan.mode, children: plan.slots.map((child) => (_jsx(SurfaceSlotFrame, { plan: child, formStatus: formStatus, grant: grant, route: route, strings: strings, dataSourceLoader: dataSourceLoader, dataSourceRevision: dataSourceRevision, authorizeDataSource: authorizeDataSource, validateDataSourcePayload: validateDataSourcePayload, showExperienceNeeds: showExperienceNeeds, responseActionsDocuments: responseActionsDocuments, referencesDocuments: referencesDocuments, ontologyDocuments: ontologyDocuments, transitions: transitions, widgetActionExecutor: widgetActionExecutor, widgetActionOutcomeStore: widgetActionOutcomeStore, widgetActionCoordinator: widgetActionCoordinator, runtimeGeneration: runtimeGeneration, onWidgetActionReport: onWidgetActionReport, onRuntimeDiagnosticsChange: onRuntimeDiagnosticsChange, embedSlotPrefix: embedSlotPrefix ? `${embedSlotPrefix}/${plan.slotId}` : plan.slotId, onSlotFormEngineChange: onSlotFormEngineChange, onSlotVisibilityChange: onSlotVisibilityChange, overviewDestination: overviewDestination, renderDefinitionForm: renderDefinitionForm, resolveSemanticControlScope: resolveSemanticControlScope, semanticOutputScope: semanticOutputScope, onDefinitionActionResult: onDefinitionActionResult, onActionCompleted: onActionCompleted, screenerCompletion: screenerCompletion, checkScreenerTarget: checkScreenerTarget, onScreenerTarget: onScreenerTarget, screenerInstanceId: screenerInstanceId, localeDocuments: localeDocuments, activeLocale: activeLocale, formSession: formSession && { ...formSession, workspace: undefined }, registryEntries: registryEntries, onAdvance: onAdvance }, child.slotId))) }));
         }
         case 'unknown':
             return _jsx(UnavailableSlot, { children: strings('slotUnavailableStaticContent') });
@@ -745,6 +745,7 @@ function DefaultSurfaceDefinitionForm(input) {
             return draftEngine;
         try {
             const created = createFormEngine(plan.definition, {
+                ...(plan.registryEntries.length > 0 && { registryEntries: [...plan.registryEntries] }),
                 ...(responseSubject && { responseSubject }),
                 ...(initialData?.data !== undefined && {
                     responseData: initialData.data,
@@ -760,7 +761,7 @@ function DefaultSurfaceDefinitionForm(input) {
             console.warn('Formspec Surface could not create the form engine.', error);
             return undefined;
         }
-    }, [draftEngine, initialData?.data, plan.definition, subjectIdentity]);
+    }, [draftEngine, initialData?.data, plan.definition, plan.registryEntries, subjectIdentity]);
     useEffect(() => () => { if (!draftEngine)
         engine?.dispose(); }, [draftEngine, engine]);
     const formVisit = useRef(undefined);
@@ -1071,8 +1072,8 @@ const READY_WITH_NO_DATA = {
     degradedInputs: [],
     diagnostics: [],
 };
-function SurfaceWidgetSlot({ plan, grant, route, strings, dataSourceLoader, draftSession, formStatus, reportSave, localeDocuments, activeLocale, focusAcknowledgement, dataSourceRevision, authorizeDataSource, validateDataSourcePayload, responseActionsDocuments, transitions, widgetActionExecutor, widgetActionOutcomeStore, widgetActionCoordinator, runtimeGeneration, onWidgetActionReport, onRuntimeDiagnosticsChange, onAdvance, semanticOutputScope, }) {
-    const draftVisit = useMemo(() => plan.draftReview ? {} : undefined, [plan.draftReview, draftSession, runtimeGeneration, localeDocuments, activeLocale]);
+function SurfaceWidgetSlot({ plan, grant, route, strings, dataSourceLoader, draftSession, registryEntries, formStatus, reportSave, localeDocuments, activeLocale, focusAcknowledgement, dataSourceRevision, authorizeDataSource, validateDataSourcePayload, responseActionsDocuments, transitions, widgetActionExecutor, widgetActionOutcomeStore, widgetActionCoordinator, runtimeGeneration, onWidgetActionReport, onRuntimeDiagnosticsChange, onAdvance, semanticOutputScope, }) {
+    const draftVisit = useMemo(() => plan.draftReview ? {} : undefined, [plan.draftReview, draftSession, registryEntries, runtimeGeneration, localeDocuments, activeLocale]);
     const [settled, setSettled] = useState({
         draftVisit, delivery: plan.dataInputs.length === 0 && !plan.draftReview ? READY_WITH_NO_DATA : { status: 'loading' },
     });
@@ -1107,8 +1108,10 @@ function SurfaceWidgetSlot({ plan, grant, route, strings, dataSourceLoader, draf
             setDelivery({ status: 'loading' });
         onRuntimeDiagnosticsChange?.(dataDiagnosticScope, []);
         const site = { surfaceId: route.surfaceId, routeId: route.routeId, slotId: plan.slotId };
+        const effectiveRegistryEntries = registryEntries ?? draftSession?.registryEntries;
         const load = plan.draftReview ? loadDraftReviewInputs(plan.draftReview, {
             session: draftSession, site, signal: controller.signal, localeDocuments, activeLocale,
+            ...(effectiveRegistryEntries !== undefined ? { registryEntries: effectiveRegistryEntries } : {}),
         }) : loadWidgetDataInputs({
             inputs: plan.dataInputs.map(input => input.status === 'ready'
                 && sourceRevisions.failures.some(failure => failure.descriptor.catalogRef === input.descriptor.catalogRef
@@ -1187,6 +1190,7 @@ function SurfaceWidgetSlot({ plan, grant, route, strings, dataSourceLoader, draf
         dataSourceLoader,
         draftSession,
         draftVisit,
+        registryEntries,
         localeDocuments,
         activeLocale,
         sourceRevisions.key,

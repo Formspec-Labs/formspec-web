@@ -3,13 +3,14 @@ import { type ActionRefFinding, type FormDraftSnapshot, type IFormEngine } from 
 import { type PageSequenceEntry } from '@formspec-org/layout';
 import { type BrowserDraftPort, DataSourceSubject, DraftKey, DraftLoadResult, DraftPort, DraftRecord, MatchedFilingObservation } from '@formspec-org/surface';
 import { type DraftDefinitionResponsePort } from './definition-response-reads.js';
-import type { FormDefinition, FormResponse, ResponseSelector } from '@formspec-org/types';
+import type { FormDefinition, FormResponse, RegistryEntry, ResponseSelector } from '@formspec-org/types';
 import { type DraftCheckpointPorts, type DraftNoticeReporter, type DraftWriter } from './draft-writer.js';
 import type { SurfaceDefinitionFormRenderInput } from './SurfaceSlot.js';
 export interface SurfaceDraftStorage {
     port: DraftPort & Partial<DraftDefinitionResponsePort>;
     responses?: ResponseSelector | undefined;
     definitions?: ReadonlyMap<string, FormDefinition> | undefined;
+    registryEntries?: readonly RegistryEntry[] | undefined;
     scope: string;
     author?: {
         id: string;
@@ -66,6 +67,7 @@ export declare function createDraftSession(storage: SurfaceDraftStorage, browser
     scope: string;
     port: DraftPort & Partial<DraftDefinitionResponsePort>;
     definitions: ReadonlyMap<string, FormDefinition> | undefined;
+    registryEntries: readonly RegistryEntry[] | undefined;
     restart: ((key: DraftKey, expectedRevision: string) => Promise<import("@formspec-org/surface").DraftRestartResult>) | undefined;
     acquire(key: DraftKey, input: SurfaceDefinitionFormRenderInput, report: DraftNoticeReporter, onReopen?: () => void, options?: {
         allowReviseFiled?: boolean;

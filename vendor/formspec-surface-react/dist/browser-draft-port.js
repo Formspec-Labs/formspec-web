@@ -242,7 +242,8 @@ function inferredUpstreamSubject(subject) {
     };
 }
 function createFilingStore(options, transaction, subscribe, committed, storageAvailable = () => true) {
-    const { scope, definitions, catalogs = [], openingResponseDependencies } = options;
+    const { scope, definitions, registryEntries, catalogs = [], openingResponseDependencies } = options;
+    const registryOptions = () => registryEntries?.length ? { registryEntries: [...registryEntries] } : {};
     const openingRules = (definitionUrl) => openingResponseDependencies?.get(definitionUrl);
     const hasOpeningRules = (definitionUrl) => Boolean(openingRules(definitionUrl)?.size);
     let preparedFromInput = options.preparedFixtures;
@@ -456,6 +457,7 @@ function createFilingStore(options, transaction, subscribe, committed, storageAv
                 }
             }
             const engine = createFormEngine(definition, {
+                ...registryOptions(),
                 responseInstanceResolutions: resolutions,
                 ...(fixture.key.subject && { responseSubject: fixture.key.subject }),
                 draftSnapshot: {
@@ -758,6 +760,7 @@ function createFilingStore(options, transaction, subscribe, committed, storageAv
                     }
                 }
                 const engine = createFormEngine(definition, {
+                    ...registryOptions(),
                     responseInstanceResolutions: resolutions,
                     ...(filing.key.subject && { responseSubject: filing.key.subject }),
                     ...(parsed.explanations && { savedExplanations: parsed.explanations }),
@@ -1691,6 +1694,7 @@ function createFilingStore(options, transaction, subscribe, committed, storageAv
                     let createdData;
                     if (needsEngineCreation) {
                         const freshEngine = createFormEngine(definition, {
+                            ...registryOptions(),
                             responseInstanceResolutions: nextResolutions,
                             ...(key.subject && { responseSubject: key.subject }),
                         });
@@ -1709,6 +1713,7 @@ function createFilingStore(options, transaction, subscribe, committed, storageAv
                     }
                 }
                 const evaluationEngine = createFormEngine(definition, {
+                    ...registryOptions(),
                     responseInstanceResolutions: nextResolutions,
                     ...(key.subject && { responseSubject: key.subject }),
                     draftSnapshot: {

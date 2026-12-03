@@ -87,15 +87,18 @@ export function navigateAfterCompletedAction(transition, routeParams, transition
         ? navigation.then(disposition)
         : disposition(navigation);
 }
+export const EMPTY_REGISTRY_ENTRIES = [];
+export const normalizeRegistryEntries = (entries) => entries === undefined ? undefined : entries.length > 0 ? entries : EMPTY_REGISTRY_ENTRIES;
 export function useSurfaceApp(input) {
     const { bundle, surfaceLabel, tokenAliases, platformTheme, widgetModules } = input;
+    const registries = bundle.registries;
+    const registry = useMemo(() => flattenRegistryEntries(registries), [registries]);
     return useMemo(() => {
         const compositionOptions = {
             ...(surfaceLabel ? { surfaceLabel } : {}),
             entrySurface: bundle.entrySurface,
         };
         const app = composeSurfaceApp(bundle.surfaces, compositionOptions);
-        const registry = flattenRegistryEntries(bundle.registries);
         const themeAuthority = createThemeAuthority({
             tenantTheme: bundle.tenantTheme,
             platformTheme,
@@ -109,7 +112,7 @@ export function useSurfaceApp(input) {
             app,
             themeAuthority,
             widgets,
-            registryEntries: registry.entries,
+            registryEntries: registry.entries.length > 0 ? registry.entries : EMPTY_REGISTRY_ENTRIES,
             diagnostics: [
                 ...bundle.diagnostics,
                 ...app.diagnostics,
@@ -117,7 +120,7 @@ export function useSurfaceApp(input) {
                 ...themeAuthority.diagnostics,
             ],
         };
-    }, [bundle, surfaceLabel, tokenAliases, platformTheme, widgetModules]);
+    }, [bundle, registry, surfaceLabel, tokenAliases, platformTheme, widgetModules]);
 }
 /**
  * Inline `--formspec-*` custom properties on the document root, in a DOM
@@ -542,7 +545,7 @@ export function SurfaceAppView(props) {
                                         event.preventDefault();
                                         onNavigate(entryPath);
                                     }, children: appTitle })
-                                : _jsx("span", { className: "fs-surface-brand", ...brandTrace, children: appTitle }))), (props.mastheadControls != null || (browser && (browser.editionPicker || hostAppearance === undefined))) && (_jsxs("div", { className: "fs-surface-masthead-controls", children: [props.mastheadControls, browser?.editionPicker, hostAppearance === undefined && browser?.appearancePicker] })), browser && (_jsx("p", { className: "fs-surface-save-notice", role: browser.saveNoticeLive === false ? undefined : "status", children: browser.saveNotice }))] }), props.mastheadPanel] })), _jsxs("div", { className: "fs-surface-shell", children: [_jsx(SurfaceNav, { app: model.app, location: location, routeParams: navigationParams, onNavigate: onNavigate, resolveNavigationHref: props.resolveNavigationHref, label: props.navigationLabel ?? strings("navigationLabel"), menuLabel: props.navigationLabel ?? strings("navigationLabel"), resolveRouteTitle: props.resolveRouteTitle }), _jsx("main", { ref: main, id: "fs-surface-main", tabIndex: -1, className: "fs-surface-main", children: routePlan ? (_jsx(SurfaceRouteView, { plan: routePlan, formSession: formSession, overviewDestination: overviewDestination, bandPreferenceScope: JSON.stringify([bundle.manifest.id, props.viewerPreferenceKey, browser?.previewScope]), formStatus: {
+                                : _jsx("span", { className: "fs-surface-brand", ...brandTrace, children: appTitle }))), (props.mastheadControls != null || (browser && (browser.editionPicker || hostAppearance === undefined))) && (_jsxs("div", { className: "fs-surface-masthead-controls", children: [props.mastheadControls, browser?.editionPicker, hostAppearance === undefined && browser?.appearancePicker] })), browser && (_jsx("p", { className: "fs-surface-save-notice", role: browser.saveNoticeLive === false ? undefined : "status", children: browser.saveNotice }))] }), props.mastheadPanel] })), _jsxs("div", { className: "fs-surface-shell", children: [_jsx(SurfaceNav, { app: model.app, location: location, routeParams: navigationParams, onNavigate: onNavigate, resolveNavigationHref: props.resolveNavigationHref, label: props.navigationLabel ?? strings("navigationLabel"), menuLabel: props.navigationLabel ?? strings("navigationLabel"), resolveRouteTitle: props.resolveRouteTitle }), _jsx("main", { ref: main, id: "fs-surface-main", tabIndex: -1, className: "fs-surface-main", children: routePlan ? (_jsx(SurfaceRouteView, { plan: routePlan, registryEntries: browser?.drafts?.registryEntries ?? model.registryEntries, formSession: formSession, overviewDestination: overviewDestination, bandPreferenceScope: JSON.stringify([bundle.manifest.id, props.viewerPreferenceKey, browser?.previewScope]), formStatus: {
                                 readSummaries: props.readSummaries,
                                 revision: props.filingDraftRevision,
                                 navigate: (href) => browser ? browser.navigate(href) : onNavigate(href),

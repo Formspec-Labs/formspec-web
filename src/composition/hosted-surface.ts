@@ -3,6 +3,7 @@ import {
   createBundleComponentResolver,
   createSessionBoundaryDataSourceAuthorizer,
   filingAction,
+  flattenRegistryEntries,
   responseSourceLoader,
   type DataSourceLoader,
   type DraftKey,
@@ -297,6 +298,7 @@ export function createHostedSurfaceRuntime(
   const widgetModuleIds = bundle
     ? [...new Set(bundle.manifest.modules?.map((module) => module.id) ?? [])]
     : [];
+  const registryEntries = bundle ? flattenRegistryEntries(bundle.registries).entries : [];
   const resolveDefinitionComponent = bundle ? createBundleComponentResolver(bundle) : undefined;
   const authorizeDataSource = bundle
     ? createSessionBoundaryDataSourceAuthorizer(bundle)
@@ -310,6 +312,7 @@ export function createHostedSurfaceRuntime(
       scope: config.scope,
       port: draftPort,
       ...(effectiveDefinitions ? { definitions: effectiveDefinitions } : {}),
+      ...(registryEntries.length > 0 ? { registryEntries } : {}),
       ...(config.author ? { author: config.author } : {}),
     },
     responses: responseSelector,

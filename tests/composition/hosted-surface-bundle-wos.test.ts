@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { dereferenceBundleExport, type BundleExport } from '@formspec-org/surface';
-import type { DataSourcesDocument, FormDefinition, Sha256Digest, SurfaceDocument } from '@formspec-org/types';
+import type { DataSourcesDocument, FormDefinition, RegistryDocument, Sha256Digest, SurfaceDocument } from '@formspec-org/types';
 import { createMultiSpaceHostedSurfaceRuntime } from '../../src/composition/hosted-surface.ts';
 import { jsonResponse, recordingFetch } from '../adapters/http/test-fetch.ts';
 
@@ -10,6 +10,7 @@ const DEF_URL = 'https://example.test/forms/application';
 const SURFACE_URL = 'https://example.test/surfaces/app';
 const CATALOG_URL = 'https://example.test/data/directory';
 const COMP_URL = 'https://example.test/components/application';
+const REGISTRY_URL = 'https://example.test/registries/example';
 
 function makeResolvedBundle() {
   const def: FormDefinition = {
@@ -77,6 +78,23 @@ function makeResolvedBundle() {
     targetSurfaceRoutes: [{ surface: { url: SURFACE_URL }, route: 'home', slot: 'form' }],
     tree: { component: 'TextInput', bind: 'applicant_name' },
   };
+  const registry: RegistryDocument = {
+    $formspecRegistry: '1.1',
+    publisher: { name: 'Example Publisher', url: 'https://example.test' },
+    published: '2026-01-01T00:00:00Z',
+    entries: [
+      {
+        name: 'x-example-code',
+        category: 'dataType',
+        baseType: 'string',
+        version: '1.0.0',
+        status: 'stable',
+        description: 'Example identifier format',
+        compatibility: { formspecVersion: '>=1.0.0 <2.0.0' },
+        constraints: { pattern: '^[A-Z]{2}-[0-9]{4}$', maxLength: 7 },
+      },
+    ],
+  };
   const exported: BundleExport = {
     manifest: {
       $formspecBundle: '2.4',
@@ -87,6 +105,7 @@ function makeResolvedBundle() {
       definitions: [{ url: DEF_URL, version: '1.0.0' }],
       dataSources: [{ url: CATALOG_URL }],
       components: [{ url: COMP_URL }],
+      registries: [{ url: REGISTRY_URL }],
       modules: [{ id: 'x-starter-widgets', version: '0.1.0' }],
     },
     documents: {
@@ -94,14 +113,15 @@ function makeResolvedBundle() {
       [DEF_URL]: def,
       [CATALOG_URL]: catalog,
       [COMP_URL]: component,
+      [REGISTRY_URL]: registry,
     },
   };
-  return { bundle: dereferenceBundleExport(exported), catalog, component };
+  return { bundle: dereferenceBundleExport(exported), catalog, component, registry };
 }
 
 describe('HostedSurfaceRuntime bundle and WOS wiring', () => {
   it('auto-wires bundle defaults and enriches readSummaries via wosBaseUrl in multi-space runtime', async () => {
-    const { bundle, catalog, component } = makeResolvedBundle();
+    const { bundle, catalog, component, registry } = makeResolvedBundle();
     const { fetch: sourceFetch } = recordingFetch((req) => {
       if (req.url.endsWith('/spaces')) {
         return jsonResponse({
@@ -156,6 +176,7 @@ describe('HostedSurfaceRuntime bundle and WOS wiring', () => {
 
     await multi.spaces.load();
     const runtime = multi.activeRuntime()!;
+    expect(runtime.adapters.draftStorage?.registryEntries).toEqual(registry.entries);
     expect(runtime.adapters.widgetModules?.map((m) => m.moduleId)).toEqual(['x-starter-widgets']);
     expect(
       runtime.adapters.resolveDefinitionComponent?.({

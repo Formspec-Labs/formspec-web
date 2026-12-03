@@ -35,7 +35,7 @@ import type { NativeScreenerSlotProps, SurfaceScreenerCompletionPolicy } from '.
 import { type SurfaceRouteTitleResolver } from './title-presentation.js';
 import type { DataSourceRevisionSelector } from './data-source-revision.js';
 import { type DataSourceAuthorizer, type DataSourceLoader, type DataSourcePayloadValidator, type SurfaceDiagnostic, type SurfaceRoutePlan, type SurfaceStrings } from '@formspec-org/surface';
-import type { OntologyDocument, LocaleDocument, ReferencesDocument, ResponseActionsDocument } from '@formspec-org/types';
+import type { OntologyDocument, LocaleDocument, ReferencesDocument, RegistryEntry, ResponseActionsDocument } from '@formspec-org/types';
 import { type FormStatusOptions } from './FormStatus.js';
 import { type SurfaceDefinitionFormRenderInput, type SurfaceDefinitionFormRenderer, type SurfaceFormSession, type SurfaceSemanticControlScopeResolver } from './SurfaceSlot.js';
 import type { AdvanceTransition, FireTransition } from './SurfaceApp.js';
@@ -61,6 +61,7 @@ export interface SurfaceRouteViewProps {
     onScreenerTarget?: NativeScreenerSlotProps['navigate'];
     /** Everything the core decided for this route. Nothing here re-decides it. */
     plan: SurfaceRoutePlan<SurfaceWidget>;
+    registryEntries?: readonly RegistryEntry[] | undefined;
     resolveRouteTitle?: SurfaceRouteTitleResolver | undefined;
     /** The shell's own person-facing strings. Defaults to the shipped English. */
     strings?: SurfaceStrings | undefined;
@@ -106,4 +107,4 @@ export interface SurfaceRouteViewProps {
      */
     onAdvance?: AdvanceTransition | undefined;
 }
-export declare function SurfaceRouteView({ plan, formStatus, bandPreferenceScope, resolveRouteTitle, strings, dataSourceLoader, dataSourceRevision, authorizeDataSource, validateDataSourcePayload, widgetActionExecutor, widgetActionOutcomeStore, widgetActionCoordinator, runtimeGeneration, onWidgetActionReport, onRuntimeDiagnosticsChange, onSlotFormEngineChange, onSlotVisibilityChange, renderDefinitionForm, definitionActionInvoker, resolveSemanticControlScope, resolveSemanticOutputScope, onDefinitionActionResult, showExperienceNeeds, showThemeNotice, responseActionsDocuments, referencesDocuments, ontologyDocuments, onFireTransition, onAdvance, onScreenerTarget, checkScreenerTarget, screenerInstanceId, screenerCompletion, localeDocuments, activeLocale, formSession, overviewDestination, }: SurfaceRouteViewProps): import("react/jsx-runtime").JSX.Element;
+export declare function SurfaceRouteView({ plan, registryEntries, formStatus, bandPreferenceScope, resolveRouteTitle, strings, dataSourceLoader, dataSourceRevision, authorizeDataSource, validateDataSourcePayload, widgetActionExecutor, widgetActionOutcomeStore, widgetActionCoordinator, runtimeGeneration, onWidgetActionReport, onRuntimeDiagnosticsChange, onSlotFormEngineChange, onSlotVisibilityChange, renderDefinitionForm, definitionActionInvoker, resolveSemanticControlScope, resolveSemanticOutputScope, onDefinitionActionResult, showExperienceNeeds, showThemeNotice, responseActionsDocuments, referencesDocuments, ontologyDocuments, onFireTransition, onAdvance, onScreenerTarget, checkScreenerTarget, screenerInstanceId, screenerCompletion, localeDocuments, activeLocale, formSession, overviewDestination, }: SurfaceRouteViewProps): import("react/jsx-runtime").JSX.Element;

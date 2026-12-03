@@ -1,6 +1,6 @@
 import { type PageSequenceEntry } from '@formspec-org/layout';
 import { type BrowserDraftPort, type DraftStartInput, type DataSourceCatalogHandle, type DraftKey, type PreparedResponseFixtures, type ResponseFixtures, type ResponseRecordTools } from '@formspec-org/surface';
-import type { DispositionAuthority, FormDefinition, FormResponse, NewerSelectedResponse, ResponseSelectionRequest, ResponseSelector } from '@formspec-org/types';
+import type { DispositionAuthority, FormDefinition, FormResponse, NewerSelectedResponse, RegistryEntry, ResponseSelectionRequest, ResponseSelector } from '@formspec-org/types';
 import { type DraftDefinitionResponsePort } from './definition-response-reads.js';
 import type { SurfaceDraftFence } from './draft-writer.js';
 type FilingReference = NewerSelectedResponse & {
@@ -16,6 +16,7 @@ export interface OpeningResponseDependency {
 export interface PreviewFilingStoreOptions {
     scope: string;
     definitions: ReadonlyMap<string, FormDefinition>;
+    registryEntries?: readonly RegistryEntry[] | undefined;
     fixtures?: ResponseFixtures;
     /** Pre-validated fixture metadata from scenario admission; avoids re-reading raw fixture payloads. */
     preparedFixtures?: PreparedResponseFixtures;

@@ -109,6 +109,8 @@ export interface SurfaceAppModel {
     /** Bundle, composition, registry and theme-construction diagnostics only. */
     diagnostics: readonly SurfaceDiagnostic[];
 }
+export declare const EMPTY_REGISTRY_ENTRIES: readonly RegistryEntry[];
+export declare const normalizeRegistryEntries: (entries: readonly RegistryEntry[] | undefined) => readonly RegistryEntry[] | undefined;
 export declare function useSurfaceApp(input: UseSurfaceAppInput): SurfaceAppModel;
 export interface SurfaceAppProps extends UseSurfaceAppInput {
     /** Explicit awaited host completion; omitted means stateless navigation. */

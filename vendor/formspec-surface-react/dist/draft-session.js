@@ -85,6 +85,7 @@ export function createDraftSession(storage, browserPort, checkpointPorts) {
         scope: storage.scope,
         port: storage.port,
         definitions: storage.definitions,
+        registryEntries: storage.registryEntries,
         restart: browserPort?.restart,
         acquire(key, input, report, onReopen, options) {
             const definition = input.plan.definition;
@@ -240,6 +241,7 @@ export function createDraftSession(storage, browserPort, checkpointPorts) {
                             : undefined;
                         const savedExplanations = response?.explanations ?? (!draftSnapshot ? filedResponse?.explanations : undefined);
                         const engine = createFormEngine(definition, {
+                            ...(storage.registryEntries?.length ? { registryEntries: [...storage.registryEntries] } : {}),
                             responseInstanceResolutions: resolutions,
                             ...(Object.keys(referencedRowKeys).length > 0 && { referencedRowKeys }),
                             ...(key.subject && { responseSubject: key.subject }),
@@ -513,6 +515,7 @@ export function createDraftSession(storage, browserPort, checkpointPorts) {
                     // Save strictly from an isolated engine at expectedRevision so edits typed concurrently on a form consumer
                     // are never flushed prematurely or discarded on storage conflict/failure.
                     const engine = createFormEngine(definition, {
+                        ...(storage.registryEntries?.length ? { registryEntries: [...storage.registryEntries] } : {}),
                         responseInstanceResolutions: resolutions,
                         loadExternalSources: false,
                         ...(key.subject && { responseSubject: key.subject }),

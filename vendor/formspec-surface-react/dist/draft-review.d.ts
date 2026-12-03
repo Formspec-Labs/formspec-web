@@ -1,6 +1,6 @@
 import { type WarningAcknowledgementGroupView } from '@formspec-org/layout';
 import { type DraftReviewPlan, type SurfaceDiagnosticSite, type WidgetDataDelivery } from '@formspec-org/surface';
-import { type LocaleDocument } from '@formspec-org/types';
+import { type LocaleDocument, type RegistryEntry } from '@formspec-org/types';
 import type { DraftSession, FiledObservation } from './draft-session.js';
 type DraftReviewFailure = Extract<DraftReviewPlan, {
     status: 'unresolved';
@@ -24,11 +24,12 @@ export type DraftReviewDelivery = DraftReviewReadyDelivery | (Extract<WidgetData
 }> & {
     draftReviewReason: DraftReviewFailure;
 });
-export declare function loadDraftReviewInputs(plan: DraftReviewPlan, { session, site, signal, localeDocuments, activeLocale }: {
+export declare function loadDraftReviewInputs(plan: DraftReviewPlan, { session, site, signal, localeDocuments, activeLocale, registryEntries }: {
     session: DraftSession | undefined;
     site: SurfaceDiagnosticSite;
     signal: AbortSignal;
     localeDocuments: readonly LocaleDocument[] | undefined;
     activeLocale: string | undefined;
+    registryEntries?: readonly RegistryEntry[] | undefined;
 }): Promise<DraftReviewDelivery>;
 export {};
