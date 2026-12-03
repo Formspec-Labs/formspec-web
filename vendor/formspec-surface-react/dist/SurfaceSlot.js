@@ -170,12 +170,13 @@ export function rendersOwnHeading(plan) {
  */
 export function SurfaceSlotFrame(props) {
     const { plan, showExperienceNeeds = false } = props;
-    if (plan.slotType === 'experience-unit' && !showExperienceNeeds) {
+    const isUnboundWorkflow = plan.slotType === 'experience-unit' && plan.unit.workflowStatus === 'unbound';
+    if (plan.slotType === 'experience-unit' && !showExperienceNeeds && !isUnboundWorkflow) {
         return null;
     }
     const showsAuthoredTitle = plan.title !== undefined &&
-        (plan.slotType !== 'experience-unit' || showExperienceNeeds);
-    return (_jsxs("section", { className: "fs-surface-slot", "data-slot": plan.slotId, "data-slot-type": plan.slotType, ...needTraceAttributes(plan.needAnchors), ...(showsAuthoredTitle ? { 'aria-label': plan.title } : {}), children: [showsAuthoredTitle && !rendersOwnHeading(plan) && (_jsx(Heading, { level: plan.headingBaseLevel, className: "fs-surface-slot__title", children: plan.title })), _jsx(SurfaceSlot, { ...props })] }));
+        (plan.slotType !== 'experience-unit' || showExperienceNeeds || isUnboundWorkflow);
+    return (_jsxs("section", { className: "fs-surface-slot", "data-slot": plan.slotId, "data-slot-type": plan.slotType, ...(isUnboundWorkflow ? { 'data-workflow-status': 'unbound' } : {}), ...needTraceAttributes(plan.needAnchors), ...(showsAuthoredTitle ? { 'aria-label': plan.title } : {}), children: [showsAuthoredTitle && !rendersOwnHeading(plan) && (_jsx(Heading, { level: plan.headingBaseLevel, className: "fs-surface-slot__title", children: plan.title })), _jsx(SurfaceSlot, { ...props })] }));
 }
 export function SurfaceSlot({ plan, formStatus, grant, route, strings, dataSourceLoader, dataSourceRevision, authorizeDataSource, validateDataSourcePayload, showExperienceNeeds = false, responseActionsDocuments, referencesDocuments, ontologyDocuments, transitions, widgetActionExecutor, widgetActionOutcomeStore, widgetActionCoordinator, runtimeGeneration, onWidgetActionReport, onRuntimeDiagnosticsChange, embedSlotPrefix, onSlotFormEngineChange, onSlotVisibilityChange, overviewDestination, reviewDestination, onSlotDraftAvailabilityChange, renderDefinitionForm, definitionActionInvoker, resolveSemanticControlScope, semanticOutputScope, onDefinitionActionResult, onActionCompleted, onAdvance, onScreenerTarget, checkScreenerTarget, screenerInstanceId, screenerCompletion, localeDocuments, activeLocale, formSession, registryEntries, extensionFunctions, extensionConstraints, activeSection, focusField, sectionNavigationActive, }) {
     const reportSectionTitle = formSession?.workspace?.reportSectionTitle;
@@ -296,7 +297,10 @@ export function SurfaceSlot({ plan, formStatus, grant, route, strings, dataSourc
             if (unit.status === 'unresolved') {
                 return _jsx(UnavailableSlot, { children: strings('slotUnavailableExperienceUnit') });
             }
-            return (_jsxs("div", { className: "fs-surface-unit", "data-experience-unit": unit.unitRef, ...needIdTraceAttributes(unit.needs.map((need) => need.id)), children: [showExperienceNeeds && unit.title && (_jsx(Heading, { level: plan.headingBaseLevel, className: "fs-surface-unit__title", children: unit.title })), showExperienceNeeds && unit.needs.length > 0 && (_jsx("ul", { className: "fs-surface-unit__needs", "data-probe": "experience-needs", children: unit.needs.map((need) => (_jsx("li", { children: need.description ?? need.id }, need.id))) }))] }));
+            if (unit.workflowStatus === 'unbound' && !showExperienceNeeds) {
+                return (_jsx("div", { className: "fs-surface-unit fs-surface-unit--unbound-workflow", "data-experience-unit": unit.unitRef, "data-workflow-status": "unbound", ...needIdTraceAttributes(unit.needs.map((need) => need.id)), children: _jsx(UnavailableSlot, { children: strings('slotUnavailableExperienceUnit') }) }));
+            }
+            return (_jsxs("div", { className: "fs-surface-unit", "data-experience-unit": unit.unitRef, ...(unit.workflowStatus === 'unbound' ? { 'data-workflow-status': 'unbound' } : {}), ...needIdTraceAttributes(unit.needs.map((need) => need.id)), children: [unit.workflowStatus === 'unbound' && (_jsx(UnavailableSlot, { children: strings('slotUnavailableExperienceUnit') })), showExperienceNeeds && unit.title && (_jsx(Heading, { level: plan.headingBaseLevel, className: "fs-surface-unit__title", children: unit.title })), showExperienceNeeds && unit.needs.length > 0 && (_jsx("ul", { className: "fs-surface-unit__needs", "data-probe": "experience-needs", children: unit.needs.map((need) => (_jsx("li", { children: need.description ?? need.id }, need.id))) }))] }));
         }
         case 'module-widget': {
             const { resolution, key } = plan;
