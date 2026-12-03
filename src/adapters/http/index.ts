@@ -116,3 +116,21 @@ export {
   createWosReviewDispositionStatusReader,
   type WosReviewDispositionStatusReaderConfig,
 } from './wos-review-dispositions.ts';
+
+export {
+  HttpNotificationDelivery,
+  createHttpNotificationDelivery,
+  type HttpNotificationDeliveryConfig,
+} from './notification-delivery.ts';
+
+export {
+  HttpWosNotificationsClient,
+  createHttpWosNotificationsClient,
+  type HttpWosNotificationsConfig,
+  type WosLifecycleNotification,
+  type WosNotificationDeliveryChannel,
+  type WosNotificationDeliveryStatus,
+  type WosNotificationListOptions,
+  type WosNotificationPage,
+  type WosUnreadCount,
+} from './wos-notifications.ts';

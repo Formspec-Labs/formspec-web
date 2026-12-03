@@ -143,6 +143,8 @@ function portsForRuntime(
     definitionSource: 'reference-http',
     draftStore: 'reference-http',
     submitTransport: 'reference-http',
+    notificationDelivery:
+      ports.notificationDelivery === 'inline-dev' ? 'inline-dev' : 'outbox',
   };
 }
 

@@ -33,7 +33,7 @@ export const departmentAppProfile = {
     draftStore: 'stub',
     submitTransport: 'stub',
     identityProvider: 'oidc',
-    notificationDelivery: 'stub',
+    notificationDelivery: 'outbox',
   },
   referenceAdapters: {
     formspecStack: {
@@ -79,7 +79,7 @@ export const publicPortalProfile = {
     draftStore: 'stub',
     submitTransport: 'stub',
     identityProvider: 'anonymous',
-    notificationDelivery: 'stub',
+    notificationDelivery: 'outbox',
   },
   referenceAdapters: {
     formspecStack: {

@@ -1,16 +1,28 @@
 # NotificationDelivery Adapters
 
-The MVP ships `NotificationDelivery` as stub-only.
+`formspec-web` ships the durable outbox-backed `HttpNotificationDelivery`
+adapter alongside `stubNotificationDelivery` (for offline tests/demos) and
+`unavailableNotificationDelivery` (fail-closed sentinel when disabled).
 
-There is no `formspec-server` `/notifications` route in the current stack
-(EXT-19), so formspec-web does not ship an HTTP notification adapter at M4.
-`MagicLinkAdapter` can consume the stub locally and surface the generated
-magic-link URL inline for development.
+Reference profiles (`departmentApp` and `publicPortal`) configure
+`ports.notificationDelivery: 'outbox'`. When a deployment provides
+`formspecServerUrl`, `createDefaultComposition` wires `HttpNotificationDelivery`
+against `formspec-server`:
 
-FW-0041 uses the same port for public-terminal SMS receipts. The OSS reference
-composition still wires the stub adapter; adopter compositions that need real
-SMS wire a transport provider behind `NotificationDelivery` without changing
-the respondent runtime.
+- `POST /notifications` (requires UUIDv7 `Idempotency-Key` and scope headers)
+  durably enqueues a notification outbox job and returns truthful initial
+  status (`NotificationDeliveryRecord`).
+- `GET /notifications/{notification_id}` returns the current truthful outbox
+  delivery state (`queued`, `in_progress`, `retrying`, `delivered`, `failed`),
+  `attempt_count`, and `last_error` within the caller's scope.
+- `GET /responses/{response_id}/notification-audit` returns truthful aggregate
+  and per-intent outbox delivery status for a submitted response.
+
+For WOS workflow and governance lifecycle notifications (`filing-submitted`,
+`filing-returned`, `filing-accepted`, `filing-reopened`, `official-designated`),
+`HttpWosNotificationsClient` reads `/api/v1/notifications`,
+`/api/v1/notifications/unread-count`, and marks items read with UUIDv7
+idempotency keys while preserving `delivery` status visibility.
 
 Run:
 

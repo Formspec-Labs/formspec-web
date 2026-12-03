@@ -49,8 +49,15 @@ export type {
 } from './identity-provider.ts';
 export type {
   NotificationDelivery,
+  NotificationDeliveryCapabilities,
+  NotificationDeliveryCapability,
+  NotificationDeliveryRecord,
+  NotificationDeliveryState,
+  NotificationLifecycleEvent,
   NotificationMessage,
+  NotificationOutboxIntent,
   NotificationChannel,
+  ResponseNotificationAudit,
 } from './notification-delivery.ts';
 export type {
   StatusReader,

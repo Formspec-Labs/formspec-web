@@ -518,6 +518,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["queue_notification"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notifications/{notification_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_notification"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/operator-audit": {
         parameters: {
             query?: never;
@@ -672,6 +704,22 @@ export interface paths {
         get: operations["export_responses"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/responses/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["publish_response"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1990,6 +2038,17 @@ export interface components {
             response_id: string;
             subprocessor_tier: string;
         };
+        NotificationDeliveryView: {
+            /** Format: int32 */
+            attempt_count: number;
+            channel: string;
+            event?: string | null;
+            idempotency_key: string;
+            last_error?: string | null;
+            notification_id: string;
+            outbox_job_id: string;
+            status: string;
+        };
         NotificationPolicyView: {
             channels: string[];
             conditional_routing: Record<string, unknown>;
@@ -2016,8 +2075,14 @@ export interface components {
             export_format?: string | null;
         };
         OutboxIntentView: {
+            /** Format: int32 */
+            attempt_count: number;
+            channel?: string | null;
             dedupe_key: string;
+            delivery_state: string;
+            event?: string | null;
             intent_type: string;
+            last_error?: string | null;
             outbox_job_id: string;
             status: string;
         };
@@ -2310,6 +2375,42 @@ export interface components {
              */
             theme_document?: unknown;
         };
+        /** @description Request body for publishing or importing a filed Response directly into one scope. */
+        PublishResponseCommand: {
+            /** @description Exact canonical Formspec Response 1.0 document, preserved verbatim for ADR 0170 hashing. */
+            canonical_response: unknown;
+            /** @description Canonical Definition URL when resolving the target version by `(definition_url, definition_version)`. */
+            definition_url?: string | null;
+            /** @description Canonical Definition version when resolving the target version by `(definition_url, definition_version)`. */
+            definition_version?: string | null;
+            /** @description Optional expected ADR 0170 handoff digest (`sha256:...`), verified against `canonical_response`. */
+            expected_response_hash?: string | null;
+            /** @description Target scoped form version identifier when known. */
+            form_version_id?: string | null;
+            /** @description Optional explicit response identifier; minted in-scope when omitted. */
+            response_id?: string | null;
+            /** @description Required non-empty opaque upstream source record reference. */
+            source_record_ref: string;
+            /** @description Optional explicit subject reference stored alongside the Response. */
+            subject_ref?: string | null;
+            /** @description Optional original RFC 3339 filing timestamp for imported prior-period filings. */
+            submitted_at?: string | null;
+            /** @description Optional validation report JSON captured with the published Response. */
+            validation_report?: Record<string, unknown> | null;
+        };
+        /** @description Response body returned by `POST /responses/publish`. */
+        PublishResponseView: {
+            definition_url: string;
+            definition_version: string;
+            form_version_id: string;
+            proof_state: string;
+            provenance: components["schemas"]["ResponsePublicationProvenanceView"];
+            response_hash: string;
+            response_id: string;
+            status: string;
+            subject_ref: string;
+            submitted_at: string;
+        };
         /** @description Response body for a published form runtime. */
         PublishedRuntimeView: {
             app_graph_validation_report?: unknown;
@@ -2332,6 +2433,15 @@ export interface components {
             runtime_config: unknown;
             /** @description The pinned Theme document the respondent renders. */
             theme_document?: unknown;
+        };
+        QueueNotificationCommand: {
+            body: string;
+            channel: string;
+            event?: string | null;
+            extensions?: Record<string, unknown> | null;
+            response_id?: string | null;
+            subject?: string | null;
+            to: string;
         };
         /** @description Aggregates component health for the readiness endpoint. */
         ReadinessReport: {
@@ -2473,6 +2583,15 @@ export interface components {
             opBatchHash: string;
             sessionRef: Record<string, unknown>;
         };
+        /** @description Provenance recorded on a directly published or imported filed Response. */
+        ResponsePublicationProvenanceView: {
+            /** @description Server-recorded UTC timestamp (RFC 3339) when published into this scope. */
+            published_at: string;
+            /** @description Verified canonical principal identifier that published the Response. */
+            published_by: string;
+            /** @description Opaque upstream source record reference. */
+            source_record_ref: string;
+        };
         /**
          * ResponseSelection
          * @description Closed, same-scope Response selection shared by Definition instances and catalog sources. Authorize read before querying; order by authored instant descending then Response id ascending. Definition-local predicates use only from.subject; routeParam is catalog-only.
@@ -2580,12 +2699,13 @@ export interface components {
         ResponseView: {
             accepted_at: string;
             canonical_response?: Record<string, unknown> | null;
-            draft_id: string;
+            draft_id?: string | null;
             entitlement_effect_on_semantics: string;
             form_version_id: string;
             notification_intents: unknown;
             post_submit: unknown;
             proof_state: string;
+            provenance?: components["schemas"]["ResponsePublicationProvenanceView"] | null;
             response_data: unknown;
             response_hash: string;
             response_id: string;
@@ -4999,6 +5119,168 @@ export interface operations {
             };
         };
     };
+    queue_notification: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Opaque token; keep its exact bytes across retries of the same request. */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QueueNotificationCommand"];
+            };
+        };
+        responses: {
+            /** @description Durable outbox notification queued */
+            202: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationDeliveryView"];
+                };
+            };
+            /** @description Invalid notification request or missing Idempotency-Key */
+            400: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Caller lacks permission for scope */
+            403: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Referenced response not found in scope */
+            404: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Idempotency-Key reused with different request body */
+            409: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Outbox storage unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_notification: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Notification identifier. */
+                notification_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Truthful durable outbox notification delivery status */
+            200: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationDeliveryView"];
+                };
+            };
+            /** @description Invalid notification identifier */
+            400: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Authentication required */
+            401: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Caller lacks permission for scope */
+            403: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Notification not found in scope */
+            404: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Outbox storage unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     list_operator_audit: {
         parameters: {
             query?: {
@@ -5489,6 +5771,104 @@ export interface operations {
                 };
             };
             /** @description Storage unavailable */
+            503: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    publish_response: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Opaque token; keep its exact bytes across retries of the same request. */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublishResponseCommand"];
+            };
+        };
+        responses: {
+            /** @description Scoped filed Response published with provenance */
+            200: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublishResponseView"];
+                };
+            };
+            /** @description Invalid publication command or missing Idempotency-Key */
+            400: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Verified authenticated principal required */
+            401: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Caller lacks publish authority on the target space */
+            403: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Scoped form version or space not found */
+            404: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Publication hash, idempotency, or source record conflict */
+            409: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Malformed publication body */
+            422: {
+                headers: {
+                    "Cache-Control"?: "private, no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Authorization or storage unavailable */
             503: {
                 headers: {
                     "Cache-Control"?: "private, no-store";
