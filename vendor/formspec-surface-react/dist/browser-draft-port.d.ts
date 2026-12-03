@@ -1,3 +1,5 @@
+/** @filedesc Preview drafts, immutable filings and review fixtures over one scoped store. */
+import { type FormEngineOptions } from '@formspec-org/engine';
 import { type PageSequenceEntry } from '@formspec-org/layout';
 import { type BrowserDraftPort, type DraftStartInput, type DataSourceCatalogHandle, type DraftKey, type PreparedResponseFixtures, type ResponseFixtures, type ResponseRecordTools } from '@formspec-org/surface';
 import type { DispositionAuthority, FormDefinition, FormResponse, NewerSelectedResponse, RegistryEntry, ResponseSelectionRequest, ResponseSelector } from '@formspec-org/types';
@@ -17,6 +19,8 @@ export interface PreviewFilingStoreOptions {
     scope: string;
     definitions: ReadonlyMap<string, FormDefinition>;
     registryEntries?: readonly RegistryEntry[] | undefined;
+    extensionFunctions?: FormEngineOptions['extensionFunctions'] | undefined;
+    extensionConstraints?: FormEngineOptions['extensionConstraints'] | undefined;
     fixtures?: ResponseFixtures;
     /** Pre-validated fixture metadata from scenario admission; avoids re-reading raw fixture payloads. */
     preparedFixtures?: PreparedResponseFixtures;

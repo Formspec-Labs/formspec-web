@@ -6,7 +6,7 @@ import { targetDefinitionMatches } from '@formspec-org/types';
 import { readSubmitEvaluation, summarizeDraftProgress } from './draft-progress.js';
 import { withSurfaceQuery } from './browser-location.js';
 import { qualifyDraftReview } from './internal/draft-review-qualification.js';
-export async function loadDraftReviewInputs(plan, { session, site, signal, localeDocuments, activeLocale, registryEntries }) {
+export async function loadDraftReviewInputs(plan, { session, site, signal, localeDocuments, activeLocale, registryEntries, extensionFunctions, extensionConstraints }) {
     function unavailable(reason, inputName = 'response') {
         const message = 'The committed draft review inputs are unavailable.';
         return {
@@ -20,6 +20,8 @@ export async function loadDraftReviewInputs(plan, { session, site, signal, local
     if (!session)
         return unavailable('unavailable');
     const effectiveRegistryEntries = registryEntries ?? session.registryEntries;
+    const effectiveExtensionFunctions = extensionFunctions ?? session.extensionFunctions;
+    const effectiveExtensionConstraints = extensionConstraints ?? session.extensionConstraints;
     const { definition, subject } = plan;
     const draft = await session.readCommitted(definition, subject, { afterPendingSaves: true, signal });
     let response;
@@ -79,6 +81,8 @@ export async function loadDraftReviewInputs(plan, { session, site, signal, local
         signal.throwIfAborted();
         const engine = createFormEngine(definition, {
             ...(effectiveRegistryEntries?.length ? { registryEntries: [...effectiveRegistryEntries] } : {}),
+            ...(effectiveExtensionFunctions ? { extensionFunctions: effectiveExtensionFunctions } : {}),
+            ...(effectiveExtensionConstraints ? { extensionConstraints: effectiveExtensionConstraints } : {}),
             ...(!isFiledRecord && draftSnapshot
                 ? { draftSnapshot }
                 : { savedResponseData: response.data }),

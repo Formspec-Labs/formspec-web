@@ -177,7 +177,7 @@ export function SurfaceSlotFrame(props) {
         (plan.slotType !== 'experience-unit' || showExperienceNeeds);
     return (_jsxs("section", { className: "fs-surface-slot", "data-slot": plan.slotId, "data-slot-type": plan.slotType, ...needTraceAttributes(plan.needAnchors), ...(showsAuthoredTitle ? { 'aria-label': plan.title } : {}), children: [showsAuthoredTitle && !rendersOwnHeading(plan) && (_jsx(Heading, { level: plan.headingBaseLevel, className: "fs-surface-slot__title", children: plan.title })), _jsx(SurfaceSlot, { ...props })] }));
 }
-export function SurfaceSlot({ plan, formStatus, grant, route, strings, dataSourceLoader, dataSourceRevision, authorizeDataSource, validateDataSourcePayload, showExperienceNeeds = false, responseActionsDocuments, referencesDocuments, ontologyDocuments, transitions, widgetActionExecutor, widgetActionOutcomeStore, widgetActionCoordinator, runtimeGeneration, onWidgetActionReport, onRuntimeDiagnosticsChange, embedSlotPrefix, onSlotFormEngineChange, onSlotVisibilityChange, overviewDestination, reviewDestination, onSlotDraftAvailabilityChange, renderDefinitionForm, definitionActionInvoker, resolveSemanticControlScope, semanticOutputScope, onDefinitionActionResult, onActionCompleted, onAdvance, onScreenerTarget, checkScreenerTarget, screenerInstanceId, screenerCompletion, localeDocuments, activeLocale, formSession, registryEntries, activeSection, focusField, sectionNavigationActive, }) {
+export function SurfaceSlot({ plan, formStatus, grant, route, strings, dataSourceLoader, dataSourceRevision, authorizeDataSource, validateDataSourcePayload, showExperienceNeeds = false, responseActionsDocuments, referencesDocuments, ontologyDocuments, transitions, widgetActionExecutor, widgetActionOutcomeStore, widgetActionCoordinator, runtimeGeneration, onWidgetActionReport, onRuntimeDiagnosticsChange, embedSlotPrefix, onSlotFormEngineChange, onSlotVisibilityChange, overviewDestination, reviewDestination, onSlotDraftAvailabilityChange, renderDefinitionForm, definitionActionInvoker, resolveSemanticControlScope, semanticOutputScope, onDefinitionActionResult, onActionCompleted, onAdvance, onScreenerTarget, checkScreenerTarget, screenerInstanceId, screenerCompletion, localeDocuments, activeLocale, formSession, registryEntries, extensionFunctions, extensionConstraints, activeSection, focusField, sectionNavigationActive, }) {
     const reportSectionTitle = formSession?.workspace?.reportSectionTitle;
     const onSectionTitleChange = useCallback((title) => {
         reportSectionTitle?.(plan.slotId, title);
@@ -240,6 +240,8 @@ export function SurfaceSlot({ plan, formStatus, grant, route, strings, dataSourc
                 localeDocuments,
                 activeLocale,
                 onSectionTitleChange,
+                ...(extensionFunctions !== undefined && { extensionFunctions }),
+                ...(extensionConstraints !== undefined && { extensionConstraints }),
                 ...(sectionNavigationActive && workspace && {
                     activeSection,
                     ...(focusField !== undefined && { focusField }),
@@ -308,7 +310,7 @@ export function SurfaceSlot({ plan, formStatus, grant, route, strings, dataSourc
             // A resolved-but-undeclared widget still renders — the host supplied a
             // component. `WIDGET-UNDECLARED` is already in the plan's diagnostics
             // (§3.3): a shell MAY render it, and MUST say it did.
-            return (_jsx(SurfaceWidgetSlot, { plan: plan, grant: grant, route: route, strings: strings, dataSourceLoader: dataSourceLoader, draftSession: plan.draftReview ? formSession?.drafts : undefined, registryEntries: plan.draftReview ? registryEntries : undefined, formStatus: plan.draftReview ? formStatus : undefined, reportSave: plan.draftReview ? formSession?.reportSave : undefined, localeDocuments: plan.draftReview ? localeDocuments : undefined, activeLocale: plan.draftReview ? activeLocale : undefined, focusAcknowledgement: plan.draftReview ? formSession?.workspace?.focusAcknowledgement : undefined, dataSourceRevision: dataSourceRevision, authorizeDataSource: authorizeDataSource, validateDataSourcePayload: validateDataSourcePayload, responseActionsDocuments: responseActionsDocuments ?? [], transitions: transitions ?? [], widgetActionExecutor: widgetActionExecutor, widgetActionOutcomeStore: widgetActionOutcomeStore, widgetActionCoordinator: widgetActionCoordinator, runtimeGeneration: runtimeGeneration ?? `${route.surfaceId}/${route.routeId}`, onWidgetActionReport: onWidgetActionReport, onRuntimeDiagnosticsChange: onRuntimeDiagnosticsChange, onAdvance: onAdvance, semanticOutputScope: slotSemanticOutputScope }));
+            return (_jsx(SurfaceWidgetSlot, { plan: plan, grant: grant, route: route, strings: strings, dataSourceLoader: dataSourceLoader, draftSession: plan.draftReview ? formSession?.drafts : undefined, registryEntries: plan.draftReview ? registryEntries : undefined, extensionFunctions: plan.draftReview ? extensionFunctions : undefined, extensionConstraints: plan.draftReview ? extensionConstraints : undefined, formStatus: plan.draftReview ? formStatus : undefined, reportSave: plan.draftReview ? formSession?.reportSave : undefined, localeDocuments: plan.draftReview ? localeDocuments : undefined, activeLocale: plan.draftReview ? activeLocale : undefined, focusAcknowledgement: plan.draftReview ? formSession?.workspace?.focusAcknowledgement : undefined, dataSourceRevision: dataSourceRevision, authorizeDataSource: authorizeDataSource, validateDataSourcePayload: validateDataSourcePayload, responseActionsDocuments: responseActionsDocuments ?? [], transitions: transitions ?? [], widgetActionExecutor: widgetActionExecutor, widgetActionOutcomeStore: widgetActionOutcomeStore, widgetActionCoordinator: widgetActionCoordinator, runtimeGeneration: runtimeGeneration ?? `${route.surfaceId}/${route.routeId}`, onWidgetActionReport: onWidgetActionReport, onRuntimeDiagnosticsChange: onRuntimeDiagnosticsChange, onAdvance: onAdvance, semanticOutputScope: slotSemanticOutputScope }));
         }
         case 'static-content': {
             const { content } = plan;
@@ -327,7 +329,7 @@ export function SurfaceSlot({ plan, formStatus, grant, route, strings, dataSourc
             // the host's grant — an embedded route cannot restore branding the host
             // refuses. Headings step down a level, which `planRoute` already decided;
             // this renders the level it was handed and re-derives nothing.
-            return (_jsx("div", { className: "fs-surface-embed", "data-embed-route": plan.routeRef, "data-embed-mode": plan.mode, children: plan.slots.map((child) => (_jsx(SurfaceSlotFrame, { plan: child, formStatus: formStatus, grant: grant, route: route, strings: strings, dataSourceLoader: dataSourceLoader, dataSourceRevision: dataSourceRevision, authorizeDataSource: authorizeDataSource, validateDataSourcePayload: validateDataSourcePayload, showExperienceNeeds: showExperienceNeeds, responseActionsDocuments: responseActionsDocuments, referencesDocuments: referencesDocuments, ontologyDocuments: ontologyDocuments, transitions: transitions, widgetActionExecutor: widgetActionExecutor, widgetActionOutcomeStore: widgetActionOutcomeStore, widgetActionCoordinator: widgetActionCoordinator, runtimeGeneration: runtimeGeneration, onWidgetActionReport: onWidgetActionReport, onRuntimeDiagnosticsChange: onRuntimeDiagnosticsChange, embedSlotPrefix: embedSlotPrefix ? `${embedSlotPrefix}/${plan.slotId}` : plan.slotId, onSlotFormEngineChange: onSlotFormEngineChange, onSlotVisibilityChange: onSlotVisibilityChange, overviewDestination: overviewDestination, renderDefinitionForm: renderDefinitionForm, resolveSemanticControlScope: resolveSemanticControlScope, semanticOutputScope: semanticOutputScope, onDefinitionActionResult: onDefinitionActionResult, onActionCompleted: onActionCompleted, screenerCompletion: screenerCompletion, checkScreenerTarget: checkScreenerTarget, onScreenerTarget: onScreenerTarget, screenerInstanceId: screenerInstanceId, localeDocuments: localeDocuments, activeLocale: activeLocale, formSession: formSession && { ...formSession, workspace: undefined }, registryEntries: registryEntries, onAdvance: onAdvance }, child.slotId))) }));
+            return (_jsx("div", { className: "fs-surface-embed", "data-embed-route": plan.routeRef, "data-embed-mode": plan.mode, children: plan.slots.map((child) => (_jsx(SurfaceSlotFrame, { plan: child, formStatus: formStatus, grant: grant, route: route, strings: strings, dataSourceLoader: dataSourceLoader, dataSourceRevision: dataSourceRevision, authorizeDataSource: authorizeDataSource, validateDataSourcePayload: validateDataSourcePayload, showExperienceNeeds: showExperienceNeeds, responseActionsDocuments: responseActionsDocuments, referencesDocuments: referencesDocuments, ontologyDocuments: ontologyDocuments, transitions: transitions, widgetActionExecutor: widgetActionExecutor, widgetActionOutcomeStore: widgetActionOutcomeStore, widgetActionCoordinator: widgetActionCoordinator, runtimeGeneration: runtimeGeneration, onWidgetActionReport: onWidgetActionReport, onRuntimeDiagnosticsChange: onRuntimeDiagnosticsChange, embedSlotPrefix: embedSlotPrefix ? `${embedSlotPrefix}/${plan.slotId}` : plan.slotId, onSlotFormEngineChange: onSlotFormEngineChange, onSlotVisibilityChange: onSlotVisibilityChange, overviewDestination: overviewDestination, renderDefinitionForm: renderDefinitionForm, resolveSemanticControlScope: resolveSemanticControlScope, semanticOutputScope: semanticOutputScope, onDefinitionActionResult: onDefinitionActionResult, onActionCompleted: onActionCompleted, screenerCompletion: screenerCompletion, checkScreenerTarget: checkScreenerTarget, onScreenerTarget: onScreenerTarget, screenerInstanceId: screenerInstanceId, localeDocuments: localeDocuments, activeLocale: activeLocale, formSession: formSession && { ...formSession, workspace: undefined }, registryEntries: registryEntries, extensionFunctions: extensionFunctions, extensionConstraints: extensionConstraints, onAdvance: onAdvance }, child.slotId))) }));
         }
         case 'unknown':
             return _jsx(UnavailableSlot, { children: strings('slotUnavailableStaticContent') });
@@ -737,7 +739,7 @@ function collectMountedReachableActionRefs(root) {
     return refs;
 }
 function DefaultSurfaceDefinitionForm(input) {
-    const { plan, grant, strings, initialData, referencesDocuments, responseActionsDocument, semanticControlScope, onDefinitionActionResult, onActionFinding, onActionCompleted, responseActionInvoker, componentDocument, localeDocuments, activeLocale, appearance, responseSubject, slotKey, onSlotFormEngineChange, onSlotVisibilityChange, draftEngine, draftWriter, semanticOutputScope, activeSection, focusField, sectionNavigationActive, hrefForSection, onActiveSectionChange, onSectionTitleChange, } = input;
+    const { plan, grant, strings, initialData, extensionFunctions, extensionConstraints, referencesDocuments, responseActionsDocument, semanticControlScope, onDefinitionActionResult, onActionFinding, onActionCompleted, responseActionInvoker, componentDocument, localeDocuments, activeLocale, appearance, responseSubject, slotKey, onSlotFormEngineChange, onSlotVisibilityChange, draftEngine, draftWriter, semanticOutputScope, activeSection, focusField, sectionNavigationActive, hrefForSection, onActiveSectionChange, onSectionTitleChange, } = input;
     // The engine derives its id from type and keys, so those, not a renderer-supplied id, key it.
     const subjectIdentity = JSON.stringify([responseSubject?.type, responseSubject?.keys]);
     const engine = useMemo(() => {
@@ -746,6 +748,8 @@ function DefaultSurfaceDefinitionForm(input) {
         try {
             const created = createFormEngine(plan.definition, {
                 ...(plan.registryEntries.length > 0 && { registryEntries: [...plan.registryEntries] }),
+                ...(extensionFunctions !== undefined && { extensionFunctions }),
+                ...(extensionConstraints !== undefined && { extensionConstraints }),
                 ...(responseSubject && { responseSubject }),
                 ...(initialData?.data !== undefined && {
                     responseData: initialData.data,
@@ -761,7 +765,7 @@ function DefaultSurfaceDefinitionForm(input) {
             console.warn('Formspec Surface could not create the form engine.', error);
             return undefined;
         }
-    }, [draftEngine, initialData?.data, plan.definition, plan.registryEntries, subjectIdentity]);
+    }, [draftEngine, initialData?.data, plan.definition, plan.registryEntries, extensionFunctions, extensionConstraints, subjectIdentity]);
     useEffect(() => () => { if (!draftEngine)
         engine?.dispose(); }, [draftEngine, engine]);
     const formVisit = useRef(undefined);
@@ -1031,7 +1035,7 @@ function DefaultSurfaceDefinitionForm(input) {
     const overviewHref = overviewDest !== undefined
         ? (input.formatHref ? input.formatHref(overviewDest) : overviewDest)
         : undefined;
-    return (_jsxs("div", { ref: formRootRef, style: { display: 'contents' }, children: [_jsx(FormspecForm, { ...(appearance && { className: `formspec-appearance-${appearance}` }), engine: engine, ...('activeSection' in input && { activeSection }), ...(focusField !== undefined && { focusField }), onActiveSectionChange: onActiveSectionChange, sectionNavigationActive: sectionNavigationActive, hrefForSection: hrefForSection, acknowledgementLink: acknowledgementLink, onSectionTitleChange: onSectionTitleChange, componentDocument: componentDocument, themeDocument: grant.themeDocument, registryEntries: [...plan.registryEntries], resolveFieldHelp: resolveFieldHelp, responseActionsDocument: responseActionsDocument ?? null, ...(onActionFinding ? { onActionFinding } : {}), responseActionInvoker: draftWriter
+    return (_jsxs("div", { ref: formRootRef, style: { display: 'contents' }, children: [_jsx(FormspecForm, { ...(appearance && { className: `formspec-appearance-${appearance}` }), engine: engine, ...('activeSection' in input && { activeSection }), ...(focusField !== undefined && { focusField }), onActiveSectionChange: onActiveSectionChange, sectionNavigationActive: sectionNavigationActive, hrefForSection: hrefForSection, acknowledgementLink: acknowledgementLink, onSectionTitleChange: onSectionTitleChange, componentDocument: componentDocument, themeDocument: grant.themeDocument, registryEntries: [...plan.registryEntries], ...(extensionFunctions !== undefined && { extensionFunctions }), ...(extensionConstraints !== undefined && { extensionConstraints }), resolveFieldHelp: resolveFieldHelp, responseActionsDocument: responseActionsDocument ?? null, ...(onActionFinding ? { onActionFinding } : {}), responseActionInvoker: draftWriter
                     ? input => draftWriter.invoke(input, { invoker: responseActionInvoker, current: () => formVisit.current === visit })
                     : responseActionInvoker ?? null, draftSaveFeedback: draftWriter ? 'external' : undefined, submitFeedback: onActionCompleted || onDefinitionActionResult ? 'external' : undefined, ...(semanticControlScope ? { semanticControlScope } : {}), emitThemeTokens: false, ...(onActionCompleted || onDefinitionActionResult
                     ? {
@@ -1072,8 +1076,8 @@ const READY_WITH_NO_DATA = {
     degradedInputs: [],
     diagnostics: [],
 };
-function SurfaceWidgetSlot({ plan, grant, route, strings, dataSourceLoader, draftSession, registryEntries, formStatus, reportSave, localeDocuments, activeLocale, focusAcknowledgement, dataSourceRevision, authorizeDataSource, validateDataSourcePayload, responseActionsDocuments, transitions, widgetActionExecutor, widgetActionOutcomeStore, widgetActionCoordinator, runtimeGeneration, onWidgetActionReport, onRuntimeDiagnosticsChange, onAdvance, semanticOutputScope, }) {
-    const draftVisit = useMemo(() => plan.draftReview ? {} : undefined, [plan.draftReview, draftSession, registryEntries, runtimeGeneration, localeDocuments, activeLocale]);
+function SurfaceWidgetSlot({ plan, grant, route, strings, dataSourceLoader, draftSession, registryEntries, extensionFunctions, extensionConstraints, formStatus, reportSave, localeDocuments, activeLocale, focusAcknowledgement, dataSourceRevision, authorizeDataSource, validateDataSourcePayload, responseActionsDocuments, transitions, widgetActionExecutor, widgetActionOutcomeStore, widgetActionCoordinator, runtimeGeneration, onWidgetActionReport, onRuntimeDiagnosticsChange, onAdvance, semanticOutputScope, }) {
+    const draftVisit = useMemo(() => plan.draftReview ? {} : undefined, [plan.draftReview, draftSession, registryEntries, extensionFunctions, extensionConstraints, runtimeGeneration, localeDocuments, activeLocale]);
     const [settled, setSettled] = useState({
         draftVisit, delivery: plan.dataInputs.length === 0 && !plan.draftReview ? READY_WITH_NO_DATA : { status: 'loading' },
     });
@@ -1109,9 +1113,13 @@ function SurfaceWidgetSlot({ plan, grant, route, strings, dataSourceLoader, draf
         onRuntimeDiagnosticsChange?.(dataDiagnosticScope, []);
         const site = { surfaceId: route.surfaceId, routeId: route.routeId, slotId: plan.slotId };
         const effectiveRegistryEntries = registryEntries ?? draftSession?.registryEntries;
+        const effectiveExtensionFunctions = extensionFunctions ?? draftSession?.extensionFunctions;
+        const effectiveExtensionConstraints = extensionConstraints ?? draftSession?.extensionConstraints;
         const load = plan.draftReview ? loadDraftReviewInputs(plan.draftReview, {
             session: draftSession, site, signal: controller.signal, localeDocuments, activeLocale,
             ...(effectiveRegistryEntries !== undefined ? { registryEntries: effectiveRegistryEntries } : {}),
+            ...(effectiveExtensionFunctions !== undefined ? { extensionFunctions: effectiveExtensionFunctions } : {}),
+            ...(effectiveExtensionConstraints !== undefined ? { extensionConstraints: effectiveExtensionConstraints } : {}),
         }) : loadWidgetDataInputs({
             inputs: plan.dataInputs.map(input => input.status === 'ready'
                 && sourceRevisions.failures.some(failure => failure.descriptor.catalogRef === input.descriptor.catalogRef
@@ -1191,6 +1199,8 @@ function SurfaceWidgetSlot({ plan, grant, route, strings, dataSourceLoader, draf
         draftSession,
         draftVisit,
         registryEntries,
+        extensionFunctions,
+        extensionConstraints,
         localeDocuments,
         activeLocale,
         sourceRevisions.key,

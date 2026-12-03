@@ -24,7 +24,7 @@ export const FormspecContext = createContext(null);
  * Accepts either a pre-built `engine` or a raw `definition` (creates engine internally).
  */
 export function FormspecProvider(props) {
-    const { engine: externalEngine, definition, componentDocument, componentGraph, hostEvidence, themeDocument, responseActionsDocument, semanticControlScope, initialData, registryEntries, resolveFieldHelp, admitFieldHelpUri = admitDefaultFieldHelpUri, runtimeContext, issuerFetcher, issuerOverride, components = {}, onSubmit, showValidationSummary = false, onHostEvent, onActionFinding, onActionResult, onControlActionResult, responseActionInvoker, evaluateActionPrecondition, evaluateActionEffectExpression, dispatchActionEffect, resolveActionIdempotencyKey, children, } = props;
+    const { engine: externalEngine, definition, componentDocument, componentGraph, hostEvidence, themeDocument, responseActionsDocument, semanticControlScope, initialData, registryEntries, extensionFunctions, extensionConstraints, resolveFieldHelp, admitFieldHelpUri = admitDefaultFieldHelpUri, runtimeContext, issuerFetcher, issuerOverride, components = {}, onSubmit, showValidationSummary = false, onHostEvent, onActionFinding, onActionResult, onControlActionResult, responseActionInvoker, evaluateActionPrecondition, evaluateActionEffectExpression, dispatchActionEffect, resolveActionIdempotencyKey, children, } = props;
     const shouldEmitThemeTokens = props.emitThemeTokens ?? true;
     const semanticResponseState = useMemo(() => ({
         responseRevision: semanticControlScope?.initialResponseRevision ?? 0,
@@ -79,12 +79,14 @@ export function FormspecProvider(props) {
         const eng = createFormEngine(definition, {
             runtimeContext,
             registryEntries,
+            extensionFunctions,
+            extensionConstraints,
             issuerFetcher,
             issuerOverride,
             responseData: initialData,
         });
         return eng;
-    }, [externalEngine, definition, registryEntries, runtimeContext, initialData, issuerFetcher]);
+    }, [externalEngine, definition, registryEntries, extensionFunctions, extensionConstraints, runtimeContext, initialData, issuerFetcher]);
     useEffect(() => {
         if (hasIssuerOverrideProp) {
             engine.setIssuerOverride(issuerOverride);

@@ -1,5 +1,5 @@
 /** @filedesc Retain editable draft sessions across browser history and qualify all access by key. */
-import { type ActionRefFinding, type FormDraftSnapshot, type IFormEngine } from '@formspec-org/engine';
+import { type ActionRefFinding, type FormDraftSnapshot, type FormEngineOptions, type IFormEngine } from '@formspec-org/engine';
 import { type PageSequenceEntry } from '@formspec-org/layout';
 import { type BrowserDraftPort, DataSourceSubject, DraftKey, DraftLoadResult, DraftPort, DraftRecord, MatchedFilingObservation } from '@formspec-org/surface';
 import { type DraftDefinitionResponsePort } from './definition-response-reads.js';
@@ -11,6 +11,8 @@ export interface SurfaceDraftStorage {
     responses?: ResponseSelector | undefined;
     definitions?: ReadonlyMap<string, FormDefinition> | undefined;
     registryEntries?: readonly RegistryEntry[] | undefined;
+    extensionFunctions?: FormEngineOptions['extensionFunctions'] | undefined;
+    extensionConstraints?: FormEngineOptions['extensionConstraints'] | undefined;
     scope: string;
     author?: {
         id: string;
@@ -68,6 +70,8 @@ export declare function createDraftSession(storage: SurfaceDraftStorage, browser
     port: DraftPort & Partial<DraftDefinitionResponsePort>;
     definitions: ReadonlyMap<string, FormDefinition> | undefined;
     registryEntries: readonly RegistryEntry[] | undefined;
+    extensionFunctions: Record<string, import("@formspec-org/engine").FelExtensionFunctionRegistration> | undefined;
+    extensionConstraints: Record<string, import("@formspec-org/engine").ExtensionConstraintRegistration | import("@formspec-org/engine").ExtensionConstraintEvaluatorFn> | undefined;
     restart: ((key: DraftKey, expectedRevision: string) => Promise<import("@formspec-org/surface").DraftRestartResult>) | undefined;
     acquire(key: DraftKey, input: SurfaceDefinitionFormRenderInput, report: DraftNoticeReporter, onReopen?: () => void, options?: {
         allowReviseFiled?: boolean;

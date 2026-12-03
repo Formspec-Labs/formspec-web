@@ -1,4 +1,4 @@
-import { invokeResponseActionAsync, resolveResponseAction } from '@formspec-org/engine';
+import { invokeResponseActionAsync, resolveResponseAction, type FormEngineOptions } from '@formspec-org/engine';
 import {
   createBundleComponentResolver,
   createSessionBoundaryDataSourceAuthorizer,
@@ -72,6 +72,10 @@ export interface HostedSurfaceRuntimeConfig {
     | ((scope?: string) => Promise<string | undefined> | string | undefined);
   /** Optional HTTP transport for WOS calls (defaults to `fetchImpl`). */
   readonly wosFetchImpl?: FetchLike;
+  /** Custom FEL extension functions keyed by function name (Core §3.12). */
+  readonly extensionFunctions?: FormEngineOptions['extensionFunctions'];
+  /** Custom host extension constraint evaluators keyed by extension name (Core §8.1). */
+  readonly extensionConstraints?: FormEngineOptions['extensionConstraints'];
 }
 
 export interface DefinitionInstanceResolutionBundle {
@@ -313,8 +317,20 @@ export function createHostedSurfaceRuntime(
       port: draftPort,
       ...(effectiveDefinitions ? { definitions: effectiveDefinitions } : {}),
       ...(registryEntries.length > 0 ? { registryEntries } : {}),
+      ...(config.extensionFunctions !== undefined
+        ? { extensionFunctions: config.extensionFunctions }
+        : {}),
+      ...(config.extensionConstraints !== undefined
+        ? { extensionConstraints: config.extensionConstraints }
+        : {}),
       ...(config.author ? { author: config.author } : {}),
     },
+    ...(config.extensionFunctions !== undefined
+      ? { extensionFunctions: config.extensionFunctions }
+      : {}),
+    ...(config.extensionConstraints !== undefined
+      ? { extensionConstraints: config.extensionConstraints }
+      : {}),
     responses: responseSelector,
     readSummaries,
     definitionActionInvoker,
@@ -502,6 +518,12 @@ export function createMultiSpaceHostedSurfaceRuntime(
       ...(config.wosBaseUrl ? { wosBaseUrl: config.wosBaseUrl } : {}),
       ...(config.wosAccessToken !== undefined ? { wosAccessToken: config.wosAccessToken } : {}),
       ...(config.wosFetchImpl ? { wosFetchImpl: config.wosFetchImpl } : {}),
+      ...(config.extensionFunctions !== undefined
+        ? { extensionFunctions: config.extensionFunctions }
+        : {}),
+      ...(config.extensionConstraints !== undefined
+        ? { extensionConstraints: config.extensionConstraints }
+        : {}),
     });
     runtimesByScope.set(space.scopeId, runtime);
     return runtime;

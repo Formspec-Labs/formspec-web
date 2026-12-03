@@ -242,8 +242,12 @@ function inferredUpstreamSubject(subject) {
     };
 }
 function createFilingStore(options, transaction, subscribe, committed, storageAvailable = () => true) {
-    const { scope, definitions, registryEntries, catalogs = [], openingResponseDependencies } = options;
-    const registryOptions = () => registryEntries?.length ? { registryEntries: [...registryEntries] } : {};
+    const { scope, definitions, registryEntries, extensionFunctions, extensionConstraints, catalogs = [], openingResponseDependencies } = options;
+    const registryOptions = () => ({
+        ...(registryEntries?.length ? { registryEntries: [...registryEntries] } : {}),
+        ...(extensionFunctions !== undefined ? { extensionFunctions } : {}),
+        ...(extensionConstraints !== undefined ? { extensionConstraints } : {}),
+    });
     const openingRules = (definitionUrl) => openingResponseDependencies?.get(definitionUrl);
     const hasOpeningRules = (definitionUrl) => Boolean(openingRules(definitionUrl)?.size);
     let preparedFromInput = options.preparedFixtures;

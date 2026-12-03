@@ -46,6 +46,7 @@ import { type SurfaceRouteTitleResolver } from './title-presentation.js';
 import type { DataSourceRevisionSelector } from './data-source-revision.js';
 import { type ReactNode } from "react";
 import { type DataSourceAuthorizer, type DataSourceLoader, type DataSourcePayloadValidator, type HeadingLevel, type PlannedTransition, type ResolvedBundle, type SurfaceApp as ComposedSurfaceApp, type SurfaceCompositionOptions, type SurfaceDiagnostic, type SurfaceRouteHandle, type SurfaceDefinitionComponentResolver, type SurfaceStringOverrides, type SurfaceStrings, type SurfaceStaticAssetResolver, type ThemeAuthority, type TransitionConditionEvaluator, type WidgetRegistry } from "@formspec-org/surface";
+import type { FormEngineOptions } from "@formspec-org/engine";
 import type { RegistryEntry, LocaleDocument, ThemeDocument } from "@formspec-org/types";
 import type { SurfaceWidget, SurfaceWidgetActionExecutor, SurfaceWidgetActionOutcomeStore, SurfaceWidgetActionReport, SurfaceWidgetModule } from "./widget-api.js";
 import type { SurfaceDefinitionFormRenderInput, SurfaceDefinitionFormRenderer, SurfaceFormSession, SurfaceSemanticControlScopeResolver } from "./SurfaceSlot.js";
@@ -113,6 +114,10 @@ export declare const EMPTY_REGISTRY_ENTRIES: readonly RegistryEntry[];
 export declare const normalizeRegistryEntries: (entries: readonly RegistryEntry[] | undefined) => readonly RegistryEntry[] | undefined;
 export declare function useSurfaceApp(input: UseSurfaceAppInput): SurfaceAppModel;
 export interface SurfaceAppProps extends UseSurfaceAppInput {
+    /** Custom FEL extension functions keyed by function name (Core §3.12). */
+    extensionFunctions?: FormEngineOptions['extensionFunctions'] | undefined;
+    /** Custom host extension constraint evaluators keyed by extension name (Core §8.1). */
+    extensionConstraints?: FormEngineOptions['extensionConstraints'] | undefined;
     /** Explicit awaited host completion; omitted means stateless navigation. */
     screenerCompletion?: SurfaceScreenerCompletionPolicy | undefined;
     /** Selected host language for native Screener presentation. */

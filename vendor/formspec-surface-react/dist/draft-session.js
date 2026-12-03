@@ -86,6 +86,8 @@ export function createDraftSession(storage, browserPort, checkpointPorts) {
         port: storage.port,
         definitions: storage.definitions,
         registryEntries: storage.registryEntries,
+        extensionFunctions: storage.extensionFunctions,
+        extensionConstraints: storage.extensionConstraints,
         restart: browserPort?.restart,
         acquire(key, input, report, onReopen, options) {
             const definition = input.plan.definition;
@@ -242,6 +244,8 @@ export function createDraftSession(storage, browserPort, checkpointPorts) {
                         const savedExplanations = response?.explanations ?? (!draftSnapshot ? filedResponse?.explanations : undefined);
                         const engine = createFormEngine(definition, {
                             ...(storage.registryEntries?.length ? { registryEntries: [...storage.registryEntries] } : {}),
+                            ...(storage.extensionFunctions ? { extensionFunctions: storage.extensionFunctions } : {}),
+                            ...(storage.extensionConstraints ? { extensionConstraints: storage.extensionConstraints } : {}),
                             responseInstanceResolutions: resolutions,
                             ...(Object.keys(referencedRowKeys).length > 0 && { referencedRowKeys }),
                             ...(key.subject && { responseSubject: key.subject }),
@@ -516,6 +520,8 @@ export function createDraftSession(storage, browserPort, checkpointPorts) {
                     // are never flushed prematurely or discarded on storage conflict/failure.
                     const engine = createFormEngine(definition, {
                         ...(storage.registryEntries?.length ? { registryEntries: [...storage.registryEntries] } : {}),
+                        ...(storage.extensionFunctions ? { extensionFunctions: storage.extensionFunctions } : {}),
+                        ...(storage.extensionConstraints ? { extensionConstraints: storage.extensionConstraints } : {}),
                         responseInstanceResolutions: resolutions,
                         loadExternalSources: false,
                         ...(key.subject && { responseSubject: key.subject }),

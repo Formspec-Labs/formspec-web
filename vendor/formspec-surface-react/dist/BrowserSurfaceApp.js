@@ -18,6 +18,10 @@ function samePreviewSession(previous, current) {
     return previous.scope === current.scope && previous.bundle === current.bundle &&
         before.draftStorage?.port === after.draftStorage?.port && before.responses === after.responses &&
         normalizeRegistryEntries(before.draftStorage?.registryEntries) === normalizeRegistryEntries(after.draftStorage?.registryEntries) &&
+        before.draftStorage?.extensionFunctions === after.draftStorage?.extensionFunctions &&
+        before.draftStorage?.extensionConstraints === after.draftStorage?.extensionConstraints &&
+        before.extensionFunctions === after.extensionFunctions &&
+        before.extensionConstraints === after.extensionConstraints &&
         before.draftStorage?.author?.id === after.draftStorage?.author?.id &&
         before.draftStorage?.author?.name === after.draftStorage?.author?.name &&
         before.sessionGeneration === after.sessionGeneration;
@@ -52,6 +56,8 @@ export function BrowserSurfaceApp(input) {
     const model = useSurfaceApp({ ...props, bundle });
     const overrideRegistryEntries = normalizeRegistryEntries(draftStorage?.registryEntries);
     const sessionRegistryEntries = overrideRegistryEntries ?? model.registryEntries;
+    const effectiveExtensionFunctions = draftStorage?.extensionFunctions ?? props.extensionFunctions;
+    const effectiveExtensionConstraints = draftStorage?.extensionConstraints ?? props.extensionConstraints;
     // Native history can leave a dirty editor without running controlled navigation.
     // Keep its writer until the host replaces the edition's storage or identity.
     const [retained, retain] = useState(() => ({ editions: previewEditions, sessions: new Map() }));
@@ -68,7 +74,7 @@ export function BrowserSurfaceApp(input) {
     }
     const checkpoint = useRef({ checkpointPorts, previewEditions });
     useLayoutEffect(() => { checkpoint.current = { checkpointPorts, previewEditions }; }, [checkpointPorts, previewEditions]);
-    const liveSessions = useMemo(() => new Map(), [port, responses, props.sessionGeneration, author?.id, author?.name, sessionRegistryEntries]);
+    const liveSessions = useMemo(() => new Map(), [port, responses, props.sessionGeneration, author?.id, author?.name, sessionRegistryEntries, effectiveExtensionFunctions, effectiveExtensionConstraints]);
     const sessions = previewEditions ? retained.sessions : liveSessions;
     const scope = draftStorage?.scope ?? previewScope;
     const drafts = useMemo(() => {
@@ -80,6 +86,8 @@ export function BrowserSurfaceApp(input) {
         const session = createDraftSession({
             scope, port, responses, definitions: bundle.definitions, ...(author && { author }),
             registryEntries: sessionRegistryEntries,
+            ...(effectiveExtensionFunctions !== undefined && { extensionFunctions: effectiveExtensionFunctions }),
+            ...(effectiveExtensionConstraints !== undefined && { extensionConstraints: effectiveExtensionConstraints }),
         }, localPort, input => {
             const current = checkpoint.current;
             const ports = current.previewEditions ? current.previewEditions.find(entry => entry.scope === scope)?.adapters.checkpointPorts : current.checkpointPorts;
@@ -87,7 +95,7 @@ export function BrowserSurfaceApp(input) {
         });
         sessions.set(scope, session);
         return session;
-    }, [scope, port, responses, bundle.definitions, sessions, localPort, author?.id, author?.name, sessionRegistryEntries]);
+    }, [scope, port, responses, bundle.definitions, sessions, localPort, author?.id, author?.name, sessionRegistryEntries, effectiveExtensionFunctions, effectiveExtensionConstraints]);
     const attachedSessions = useRef(undefined);
     useEffect(() => {
         attachedSessions.current = sessions;
@@ -218,7 +226,7 @@ export function BrowserSurfaceApp(input) {
         search.delete('field');
         return `${path}?${search}`;
     }
-    return _jsx(SurfaceAppView, { ...props, mastheadControls: input.adapters?.mastheadControls ?? props.mastheadControls, mastheadPanel: input.adapters?.mastheadPanel ?? props.mastheadPanel, bundle: bundle, model: model, location: path ?? '', dataSourceLoader: dataSourceLoader, widgetActionExecutor: widgetActionExecutor, dataSourceRevision: request => {
+    return _jsx(SurfaceAppView, { ...props, extensionFunctions: effectiveExtensionFunctions, extensionConstraints: effectiveExtensionConstraints, mastheadControls: input.adapters?.mastheadControls ?? props.mastheadControls, mastheadPanel: input.adapters?.mastheadPanel ?? props.mastheadPanel, bundle: bundle, model: model, location: path ?? '', dataSourceLoader: dataSourceLoader, widgetActionExecutor: widgetActionExecutor, dataSourceRevision: request => {
             const ownerRevision = props.dataSourceRevision?.(request);
             const tracksDraft = drafts && (request.descriptor.source.runtime.delivery === 'draft' ||
                 (responses && request.responseSelection !== undefined));

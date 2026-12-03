@@ -46,6 +46,10 @@ export interface SurfaceDefinitionFormRenderInput {
     route: SurfaceWidgetRouteContext;
     /** Resolved shell strings for the active locale. */
     strings: SurfaceStrings;
+    /** Custom FEL extension functions keyed by function name (Core §3.12). */
+    extensionFunctions?: FormEngineOptions['extensionFunctions'] | undefined;
+    /** Custom host extension constraint evaluators keyed by extension name (Core §8.1). */
+    extensionConstraints?: FormEngineOptions['extensionConstraints'] | undefined;
     /** The subject type and typed keys, with the ID derived by Core in runtime WASM. */
     responseSubject?: (NonNullable<FormEngineOptions['responseSubject']> & {
         id: string;
@@ -139,6 +143,8 @@ export interface SurfaceSlotProps {
     formStatus?: FormStatusViewContext | undefined;
     formSession?: SurfaceFormSession | undefined;
     registryEntries?: readonly RegistryEntry[] | undefined;
+    extensionFunctions?: FormEngineOptions['extensionFunctions'] | undefined;
+    extensionConstraints?: FormEngineOptions['extensionConstraints'] | undefined;
     activeSection?: string | undefined;
     focusField?: string | undefined;
     sectionNavigationActive?: boolean | undefined;
@@ -229,6 +235,6 @@ export declare function rendersOwnHeading(plan: SlotPlan<SurfaceWidget>): boolea
  * landmark — which is the honest shape for a slot the author did not name.
  */
 export declare function SurfaceSlotFrame(props: SurfaceSlotProps): import("react/jsx-runtime").JSX.Element | null;
-export declare function SurfaceSlot({ plan, formStatus, grant, route, strings, dataSourceLoader, dataSourceRevision, authorizeDataSource, validateDataSourcePayload, showExperienceNeeds, responseActionsDocuments, referencesDocuments, ontologyDocuments, transitions, widgetActionExecutor, widgetActionOutcomeStore, widgetActionCoordinator, runtimeGeneration, onWidgetActionReport, onRuntimeDiagnosticsChange, embedSlotPrefix, onSlotFormEngineChange, onSlotVisibilityChange, overviewDestination, reviewDestination, onSlotDraftAvailabilityChange, renderDefinitionForm, definitionActionInvoker, resolveSemanticControlScope, semanticOutputScope, onDefinitionActionResult, onActionCompleted, onAdvance, onScreenerTarget, checkScreenerTarget, screenerInstanceId, screenerCompletion, localeDocuments, activeLocale, formSession, registryEntries, activeSection, focusField, sectionNavigationActive, }: SurfaceSlotProps): ReactNode;
+export declare function SurfaceSlot({ plan, formStatus, grant, route, strings, dataSourceLoader, dataSourceRevision, authorizeDataSource, validateDataSourcePayload, showExperienceNeeds, responseActionsDocuments, referencesDocuments, ontologyDocuments, transitions, widgetActionExecutor, widgetActionOutcomeStore, widgetActionCoordinator, runtimeGeneration, onWidgetActionReport, onRuntimeDiagnosticsChange, embedSlotPrefix, onSlotFormEngineChange, onSlotVisibilityChange, overviewDestination, reviewDestination, onSlotDraftAvailabilityChange, renderDefinitionForm, definitionActionInvoker, resolveSemanticControlScope, semanticOutputScope, onDefinitionActionResult, onActionCompleted, onAdvance, onScreenerTarget, checkScreenerTarget, screenerInstanceId, screenerCompletion, localeDocuments, activeLocale, formSession, registryEntries, extensionFunctions, extensionConstraints, activeSection, focusField, sectionNavigationActive, }: SurfaceSlotProps): ReactNode;
 export declare function renderDefaultDefinitionForm(input: SurfaceDefinitionFormRenderInput): ReactNode;
 export { nextLevel };

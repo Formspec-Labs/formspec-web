@@ -171,9 +171,30 @@ export function HostedSurfaceApp({
   const adapters = useMemo<SurfaceHostAdapters | undefined>(() => {
     if (!activeRuntime) return undefined;
     const base = activeRuntime.adapters;
+    const baseDraftStorage = adapterOverrides?.draftStorage ?? base.draftStorage;
+    const overrideExtensionFunctions =
+      adapterOverrides?.extensionFunctions
+      ?? baseDraftStorage?.extensionFunctions
+      ?? base.extensionFunctions;
+    const overrideExtensionConstraints =
+      adapterOverrides?.extensionConstraints
+      ?? baseDraftStorage?.extensionConstraints
+      ?? base.extensionConstraints;
+    const mergedDraftStorage = baseDraftStorage
+      ? {
+          ...baseDraftStorage,
+          ...(overrideExtensionFunctions !== undefined
+            ? { extensionFunctions: overrideExtensionFunctions }
+            : {}),
+          ...(overrideExtensionConstraints !== undefined
+            ? { extensionConstraints: overrideExtensionConstraints }
+            : {}),
+        }
+      : undefined;
     return {
       ...base,
       ...adapterOverrides,
+      ...(mergedDraftStorage !== undefined ? { draftStorage: mergedDraftStorage } : {}),
       sessionGeneration: adapterOverrides?.sessionGeneration ?? activeRuntime.scope,
     };
   }, [activeRuntime, adapterOverrides]);

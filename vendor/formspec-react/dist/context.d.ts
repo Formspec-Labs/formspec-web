@@ -1,6 +1,6 @@
 /** @filedesc FormspecProvider — React context wrapping a FormEngine + optional layout plan. */
 import React from 'react';
-import type { ActionRefFinding, ActionResolution, IFormEngine, IssuerFetcher, IssuerSource, ReadonlyEngineSignal, ResponseAction, ResponseActionEffectDispatchContext, ResponseActionEffectOutcome, ResponseActionIdempotencyKeyContext, ResponseActionInvocationPorts, ResponseActionInvocationContext, ResponseActionInvocationResult, ResponseActionPreconditionResult, ResponseActionsDocumentInput } from '@formspec-org/engine';
+import type { ActionRefFinding, ActionResolution, FormEngineOptions, IFormEngine, IssuerFetcher, IssuerSource, ReadonlyEngineSignal, ResponseAction, ResponseActionEffectDispatchContext, ResponseActionEffectOutcome, ResponseActionIdempotencyKeyContext, ResponseActionInvocationPorts, ResponseActionInvocationContext, ResponseActionInvocationResult, ResponseActionPreconditionResult, ResponseActionsDocumentInput } from '@formspec-org/engine';
 import type { EffectRequest, FormResponse, Precondition, ThemeDocument as SchemaThemeDocument, ValidationReport } from '@formspec-org/types';
 import type { ComponentGraphProjectionContext, LayoutHostEvidence, LayoutNode, ThemeDocument as LayoutThemeDocument } from '@formspec-org/layout';
 import { admitFieldHelpUri } from '@formspec-org/layout';
@@ -201,6 +201,10 @@ export interface FormspecProviderProps extends WorkspaceNavigationProps {
     initialData?: Record<string, any>;
     /** Registry entries for extension field validation. */
     registryEntries?: any[];
+    /** Custom FEL extension functions keyed by function name (Core §3.12). */
+    extensionFunctions?: FormEngineOptions['extensionFunctions'];
+    /** Custom host extension constraint evaluators keyed by extension name (Core §8.1). */
+    extensionConstraints?: FormEngineOptions['extensionConstraints'];
     /** Human References resolver for the active Definition. */
     resolveFieldHelp?: FormspecFieldHelpResolver;
     /** Host URI policy. Defaults to HTTPS and same-app relative destinations. */

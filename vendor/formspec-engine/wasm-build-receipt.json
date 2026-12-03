@@ -2,7 +2,7 @@
   "version": 1,
   "platform": "linux/arm64",
   "sources": {
-    "formspec": "a61d008a79af050962905d0a70ba1b280c4d04dd",
+    "formspec": "e078514f7be9b7250c9bda1fa0a2dbe7151d5575",
     "fel-core": "5ad7d2f6074b52eb9044cbc25e5c995ceec0240a",
     "integrity-stack": "f0885ef6e2e568a2c86314c5cd0177e4c6ad83a1"
   },
