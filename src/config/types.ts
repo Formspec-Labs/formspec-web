@@ -111,7 +111,7 @@ export interface PortCompositionConfig {
   draftStore: PortAdapterKind;
   submitTransport: PortAdapterKind;
   identityProvider: 'anonymous' | 'oidc' | 'magic-link';
-  notificationDelivery: 'stub' | 'inline-dev';
+  notificationDelivery: 'outbox' | 'reference-http' | 'stub' | 'inline-dev';
 }
 
 export interface FormspecStackReferenceAdapterConfig {

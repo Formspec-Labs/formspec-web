@@ -134,3 +134,21 @@ export {
   type WosReviewMemoRequestOptions,
   type WosSubjectReopenRecord,
 } from './wos-review-memos.ts';
+
+export {
+  HttpNotificationDelivery,
+  createHttpNotificationDelivery,
+  type HttpNotificationDeliveryConfig,
+} from './notification-delivery.ts';
+
+export {
+  HttpWosNotificationsClient,
+  createHttpWosNotificationsClient,
+  type HttpWosNotificationsConfig,
+  type WosLifecycleNotification,
+  type WosNotificationDeliveryChannel,
+  type WosNotificationDeliveryStatus,
+  type WosNotificationListOptions,
+  type WosNotificationPage,
+  type WosUnreadCount,
+} from './wos-notifications.ts';

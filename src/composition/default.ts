@@ -17,6 +17,7 @@ import {
   type ResolvedFormTarget,
 } from '../adapters/http/draft-port.ts';
 import { HttpGrantedSpacesAdapter } from '../adapters/http/granted-spaces.ts';
+import { HttpNotificationDelivery } from '../adapters/http/notification-delivery.ts';
 import { HttpClient, type FetchLike } from '../adapters/http/http-client.ts';
 import { isRecord } from '../shared/is-record.ts';
 import { parseScopeKey, type ScopeKey } from '../shared/scope-key.ts';
@@ -131,12 +132,19 @@ export function createDefaultComposition(
     throw new Error('OIDC-required identity policy requires the OIDC provider');
   }
 
-  const notificationDelivery = options.notificationDelivery ?? unavailableNotificationDelivery();
   const baseHttpConfig = {
     baseUrl: serverUrl,
     scopeKey: config.scopeKey,
     ...(options.fetchImpl ? { fetchImpl: options.fetchImpl } : {}),
   };
+  const usesOutboxNotifications =
+    config.ports.notificationDelivery === 'outbox' ||
+    config.ports.notificationDelivery === 'reference-http';
+  const bootstrapNotificationDelivery =
+    options.notificationDelivery ??
+    (usesOutboxNotifications
+      ? new HttpNotificationDelivery(baseHttpConfig)
+      : unavailableNotificationDelivery());
   const initialDefinitionUrl = requiredInitialDefinitionUrl(options.initialDefinitionUrl);
   const packageSource = options.packageUrl ? new PinnedPackageDefinitionSource(options.packageUrl) : undefined;
   const resumeMetadata = options.packageUrl
@@ -168,7 +176,7 @@ export function createDefaultComposition(
   const authenticatedPackage = !!options.packageUrl && config.ports.identityProvider === 'oidc';
   const identityBinding: IdentityBinding = options.packageUrl && !authenticatedPackage
     ? { provider: previewIdentityProvider }
-    : options.identityBinding ?? identityProviderFor(config, notificationDelivery, {
+    : options.identityBinding ?? identityProviderFor(config, bootstrapNotificationDelivery, {
     anonymousSessions,
     initialDefinitionUrl,
   });
@@ -186,6 +194,11 @@ export function createDefaultComposition(
   const httpConfig = accessToken
     ? { ...baseHttpConfig, accessToken }
     : baseHttpConfig;
+  const notificationDelivery =
+    options.notificationDelivery ??
+    (usesOutboxNotifications
+      ? new HttpNotificationDelivery(httpConfig)
+      : unavailableNotificationDelivery());
   const resolveForm = options.resolveFormTarget ?? createRuntimeFormTargetResolver({
     baseUrl: serverUrl,
     defaultScopeKey: config.scopeKey,

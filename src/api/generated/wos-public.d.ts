@@ -4758,6 +4758,56 @@ export interface components {
          * @example open-task
          */
         NotificationActionKind: ("open-instance" | "open-task" | "open-review" | "open-correspondence" | "external-url") | string;
+        /**
+         * @description Delivery channel recorded for a durable outbox notification.
+         * @example in-app
+         * @example email
+         * @enum {string}
+         */
+        NotificationDeliveryChannel: "in-app" | "email" | "sms" | "push";
+        /**
+         * @description Truthful durable outbox delivery state for a notification.
+         * @example queued
+         * @example delivered
+         * @example retrying
+         * @example failed
+         * @enum {string}
+         */
+        NotificationDeliveryState: "queued" | "in-progress" | "retrying" | "delivered" | "failed" | "suppressed";
+        /** @description Truthful durable outbox delivery status and failure visibility for a notification. */
+        NotificationDeliveryStatus: {
+            /**
+             * @description Number of completed delivery attempts recorded by the outbox worker.
+             * @example 1
+             */
+            attemptCount: number;
+            /** @description Delivery channel used for this outbox notification. */
+            channel: components["schemas"]["NotificationDeliveryChannel"];
+            /**
+             * Format: date-time
+             * @description UTC RFC 3339 timestamp when delivery succeeded.
+             */
+            deliveredAt?: string;
+            /**
+             * Format: date-time
+             * @description UTC RFC 3339 timestamp of the most recent delivery attempt.
+             */
+            lastAttemptAt?: string;
+            /** @description Redacted diagnostic error message from the most recent failed delivery attempt. */
+            lastError?: string;
+            /**
+             * Format: date-time
+             * @description UTC RFC 3339 timestamp when the next retry attempt is scheduled.
+             */
+            nextAttemptAt?: string;
+            /**
+             * @description Stable opaque identifier of the durable outbox record backing this notification.
+             * @example outbox_01jqrpd32jf8xtx9qxkkv3rqsc
+             */
+            outboxJobId?: string;
+            /** @description Current truthful outbox delivery state. */
+            state: components["schemas"]["NotificationDeliveryState"];
+        };
         /** @description Opaque resume token returned by the previous page. */
         NotificationFeedOptionsCursor: string;
         /** @description Cursor-paginated notification page. */
@@ -6036,6 +6086,8 @@ export interface components {
              * @example 2026-05-05T14:20:00Z
              */
             createdAt: string;
+            /** @description Optional durable outbox delivery status and failure visibility for this notification. */
+            delivery?: components["schemas"]["NotificationDeliveryStatus"];
             /**
              * @description UTC RFC 3339 expiry timestamp or the literal never for non-expiring notifications.
              * @example never
@@ -6072,7 +6124,7 @@ export interface components {
          * @example assignment
          * @example sla-breach
          */
-        StandardNotificationType: ("adverse-decision" | "appeal-filed" | "assignment" | "escalation" | "hold-expired" | "review-activated" | "sla-breach" | "sla-warning" | "system") | string;
+        StandardNotificationType: ("adverse-decision" | "appeal-filed" | "assignment" | "escalation" | "filing-accepted" | "filing-reopened" | "filing-returned" | "filing-submitted" | "hold-expired" | "official-designated" | "review-activated" | "sla-breach" | "sla-warning" | "system") | string;
         /** @description Starts an application case for a Source-owned draft. */
         StartApplicationRequest: {
             /** @description The draft reference; the request's `Idempotency-Key` must equal it. */
