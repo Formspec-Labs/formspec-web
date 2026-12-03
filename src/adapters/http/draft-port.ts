@@ -579,6 +579,8 @@ function parseFilingObservation(value: unknown): FilingObservation {
     (value.status === 'filed' ||
       value.status === 'returned' ||
       value.status === 'accepted' ||
+      value.status === 'accepted-with-comments' ||
+      value.status === 'best-and-final' ||
       value.status === 'closed-without-acceptance' ||
       value.status === 'reopened') &&
     typeof value.receiptRef === 'string' &&

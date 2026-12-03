@@ -53,7 +53,14 @@ function makeSubject(orgId: string, period: number) {
 
 interface WosDispositionEntry {
   readonly mappingStatus: 'mapped' | 'unmapped';
-  readonly reviewState: 'returned' | 'accepted' | 'closed-without-acceptance' | 'reopened' | null;
+  readonly reviewState:
+    | 'returned'
+    | 'accepted'
+    | 'accepted-with-comments'
+    | 'best-and-final'
+    | 'closed-without-acceptance'
+    | 'reopened'
+    | null;
   readonly rawOutcome?: string | null;
   readonly comments?: readonly { readonly text: string; readonly provenanceRecordRef: string }[];
 }
@@ -850,12 +857,19 @@ describe('live HTTP DraftPort, ResponseSelector, and WOS tracker conformance (fs
     };
     const trackerTarget = await publishForm(server, 'scope-a', `tracker-${id}`, trackerDef);
 
-    // File 5 completed units covering all 4 mapped WOS states + unmapped outcome.
+    // File 7 completed units covering all 6 mapped WOS states + unmapped outcome.
     const scenarios: readonly {
       period: number;
       authored: string;
       disposition: WosDispositionEntry;
-      expectedStatus: 'returned' | 'accepted' | 'closed-without-acceptance' | 'reopened' | 'filed';
+      expectedStatus:
+        | 'returned'
+        | 'accepted'
+        | 'accepted-with-comments'
+        | 'best-and-final'
+        | 'closed-without-acceptance'
+        | 'reopened'
+        | 'filed';
       expectedComments: readonly string[];
     }[] = [
       {
@@ -913,6 +927,28 @@ describe('live HTTP DraftPort, ResponseSelector, and WOS tracker conformance (fs
         },
         expectedStatus: 'filed',
         expectedComments: [],
+      },
+      {
+        period: 2026,
+        authored: '2026-01-06T00:00:00Z',
+        disposition: {
+          mappingStatus: 'mapped',
+          reviewState: 'accepted-with-comments',
+          comments: [{ text: 'Accepted with after-action note', provenanceRecordRef: 'urn:wos:comment:6' }],
+        },
+        expectedStatus: 'accepted-with-comments',
+        expectedComments: ['Accepted with after-action note'],
+      },
+      {
+        period: 2027,
+        authored: '2026-01-07T00:00:00Z',
+        disposition: {
+          mappingStatus: 'mapped',
+          reviewState: 'best-and-final',
+          comments: [{ text: 'Locked as best and final', provenanceRecordRef: 'urn:wos:comment:7' }],
+        },
+        expectedStatus: 'best-and-final',
+        expectedComments: ['Locked as best and final'],
       },
     ];
 

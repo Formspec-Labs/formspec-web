@@ -116,3 +116,21 @@ export {
   createWosReviewDispositionStatusReader,
   type WosReviewDispositionStatusReaderConfig,
 } from './wos-review-dispositions.ts';
+
+export {
+  HttpWosReviewMemosClient,
+  verifySubjectReviewExportDigest,
+  type HttpWosReviewMemosClientConfig,
+  type WosAppendReviewEntryRequest,
+  type WosCaseReviewMemoResponse,
+  type WosCaseSubjectReopensResponse,
+  type WosCreateReviewFindingRequest,
+  type WosCreateSubjectReopenRequest,
+  type WosFilteredSubjectReviewExportRequest,
+  type WosFilteredSubjectReviewExportResponse,
+  type WosRecordSubjectAmendmentRequest,
+  type WosResolveReviewFindingRequest,
+  type WosReviewFinding,
+  type WosReviewMemoRequestOptions,
+  type WosSubjectReopenRecord,
+} from './wos-review-memos.ts';

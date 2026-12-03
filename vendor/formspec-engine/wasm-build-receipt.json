@@ -2,7 +2,7 @@
   "version": 1,
   "platform": "linux/arm64",
   "sources": {
-    "formspec": "e078514f7be9b7250c9bda1fa0a2dbe7151d5575",
+    "formspec": "a4f4281be6f5c8d440209ca1f36d91af5c59546d",
     "fel-core": "5ad7d2f6074b52eb9044cbc25e5c995ceec0240a",
     "integrity-stack": "f0885ef6e2e568a2c86314c5cd0177e4c6ad83a1"
   },
@@ -55,8 +55,8 @@
     },
     {
       "path": "vendor/formspec-engine/wasm-pkg-tools/formspec_wasm_tools_bg.wasm",
-      "sha256": "23462d53934081f6584e651c9aa8310ba472a16ac26c96bb6116ade6371e4b43",
-      "bytes": 4859064
+      "sha256": "2953f3916318eb4223418d505460a7f724f83cc6733ddb65e68dbfbdb92793a3",
+      "bytes": 4859368
     },
     {
       "path": "vendor/formspec-engine/wasm-pkg-tools/formspec_wasm_tools_bg.wasm.d.ts",
