@@ -2,6 +2,27 @@
 import { validationResultIdentity } from '@formspec-org/types';
 import { placementCovers, placementKey } from './page-sequence.js';
 import { readValidationSummaryRows, summaryRowWording } from './validation-summary.js';
+const PURE_PRESENCE_CONSTRAINT = /^\s*(?:present\s*\(\s*\$[A-Za-z0-9_.\[\]*]*\s*\)|not\s*\(\s*empty\s*\(\s*\$[A-Za-z0-9_.\[\]*]*\s*\)\s*\))\s*$/;
+/**
+ * Collect IDs of continuous error-severity shapes whose constraint is a pure presence check
+ * (`present($field)` or `not(empty($field))`), so untouched blank leaf fields defer them in
+ * Workspace Findings the same way as native `required` binds.
+ */
+export function collectPresenceShapeIds(definition) {
+    const ids = new Set();
+    for (const shape of definition?.shapes ?? []) {
+        if (typeof shape.id !== 'string' || !shape.id)
+            continue;
+        if ((shape.timing ?? 'continuous') !== 'continuous')
+            continue;
+        if (shape.severity !== undefined && shape.severity !== 'error')
+            continue;
+        if (typeof shape.constraint === 'string' && PURE_PRESENCE_CONSTRAINT.test(shape.constraint)) {
+            ids.add(shape.id);
+        }
+    }
+    return ids;
+}
 function addPlacements(owners, paths, section) {
     for (const placement of paths) {
         const key = placementKey(placement);
@@ -68,6 +89,35 @@ function countField(counts, field, hasError) {
         counts.valid++;
 }
 const instanceKey = (shapeId, path) => JSON.stringify([shapeId, path]);
+function targetCoversField(target, fieldPath) {
+    if (target === '#')
+        return true;
+    if (target.includes('[*]')) {
+        const normalized = fieldPath.replace(/\[\d+\]/g, '[*]');
+        return normalized === target || normalized.startsWith(`${target}.`) || normalized.startsWith(`${target}[`);
+    }
+    if (fieldPath === target || fieldPath.startsWith(`${target}.`) || fieldPath.startsWith(`${target}[`)) {
+        return true;
+    }
+    const stripped = fieldPath.replace(/\[\d+\]/g, '');
+    if (stripped !== fieldPath) {
+        return stripped === target || stripped.startsWith(`${target}.`) || stripped.startsWith(`${target}[`);
+    }
+    return false;
+}
+function targetHasActivity(target, relevant, surfacedRequired) {
+    if (surfacedRequired === 'all')
+        return true;
+    if (surfacedRequired?.has(target))
+        return true;
+    for (const [fieldPath, fieldState] of relevant) {
+        if (!targetCoversField(target, fieldPath))
+            continue;
+        if ((!fieldState.readonly && !fieldState.empty) || surfacedRequired?.has(fieldPath))
+            return true;
+    }
+    return false;
+}
 /** The answer a Core §5.3.1 explanation error asks for; the Submit report carries it beside the warning. */
 function explanationErrorFollowUp(result) {
     if (result.constraintKind !== 'explanation' || result.severity !== 'error')
@@ -198,6 +248,8 @@ export function summarizeFormProgress(sectionPlan, state, explanationState, opti
         return { id, counts: freshCounts(hasReport), filled: false };
     });
     const surfacedRequired = options?.surfacedRequiredPaths;
+    const alwaysSurfaceShapeIds = options?.alwaysSurfaceShapeIds;
+    const presenceShapeIds = options?.presenceShapeIds;
     const results = state.report?.results ?? [];
     const { owed, owedAnswers, currentAnswers } = readWarningAnswers(results, explanationState);
     const relevant = new Map(state.fields.filter(field => field.relevant).map(field => [field.path, field]));
@@ -222,7 +274,22 @@ export function summarizeFormProgress(sectionPlan, state, explanationState, opti
         const isMissingRequired = severity === 'error'
             && result.constraintKind === 'required'
             && Boolean(field?.required && field.empty);
-        const isUntouchedRequired = isMissingRequired && !(surfacedRequired === 'all' || surfacedRequired?.has(path));
+        const isBlankUntouchedShape = severity === 'error'
+            && result.constraintKind === 'shape'
+            && field === undefined
+            && surfacedRequired !== 'all'
+            && !(result.shapeId !== undefined && alwaysSurfaceShapeIds?.has(result.shapeId))
+            && !targetHasActivity(path, relevant, surfacedRequired);
+        const isUntouchedPresenceShape = severity === 'error'
+            && result.constraintKind === 'shape'
+            && field !== undefined
+            && field.empty
+            && !field.readonly
+            && result.shapeId !== undefined
+            && Boolean(presenceShapeIds?.has(result.shapeId))
+            && !(alwaysSurfaceShapeIds?.has(result.shapeId))
+            && !(surfacedRequired === 'all' || surfacedRequired?.has(path));
+        const isUntouchedRequired = (isMissingRequired && !(surfacedRequired === 'all' || surfacedRequired?.has(path))) || isBlankUntouchedShape || isUntouchedPresenceShape;
         findings.push({
             identity,
             sectionId: section === undefined ? undefined : sections[section].id,

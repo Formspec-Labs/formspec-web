@@ -3,9 +3,10 @@
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 import { useRef, useEffect } from 'react';
 import { useChromeText } from '../../../use-chrome-text';
+import { shouldShowFieldError } from '../../../use-field-error';
 export function SignatureControl({ field, node, describedBy, isReadonly = false, }) {
     const chrome = useChromeText();
-    const showError = !!(field.error && (field.touched || field.errors.some((e) => e.severity === 'error' && e.constraintKind === 'shape')));
+    const showError = shouldShowFieldError(field);
     const canvasRef = useRef(null);
     const isDrawingRef = useRef(false);
     const height = node.props?.height || 200;

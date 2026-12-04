@@ -13,6 +13,7 @@ import { SignatureControl } from './controls/signature';
 import { FileUploadControl } from './controls/file-upload';
 import { CharacterCount, characterCountInfoId } from './controls/character-count';
 import { needTraceAttrs } from '../../projection-metadata.js';
+import { shouldShowFieldError } from '../../use-field-error';
 /**
  * Wrap `control` with prefix/suffix spans when either is set. Span ids (`<id>-prefix`, `<id>-suffix`)
  * must join the control's aria-describedby: see {@link adornedDescribedBy}.
@@ -33,8 +34,7 @@ function adornedDescribedBy(describedBy, id, { prefix, suffix }) {
 export function renderControl(field, node, describedBy, isProtected = false, extensionAttrs = {}, resolvePlaceholder = (value) => value, itemAdornments = {}) {
     const { dataType, id, path, value } = field;
     const isReadonly = field.readonly || isProtected;
-    const hasShapeError = field.errors.some((e) => e.severity === 'error' && e.constraintKind === 'shape');
-    const showError = !!(field.error && (field.touched || hasShapeError));
+    const showError = shouldShowFieldError(field);
     const autoComplete = node.props?.autoComplete || undefined;
     const common = {
         id,

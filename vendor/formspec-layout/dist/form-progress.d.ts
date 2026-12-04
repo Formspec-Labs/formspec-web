@@ -55,7 +55,31 @@ export interface SummarizeFormProgressOptions {
      * and are tagged `untouchedRequired: true` instead of incrementing `toFix`.
      */
     surfacedRequiredPaths?: ReadonlySet<string> | 'all';
+    /**
+     * Shape IDs that should always surface immediately even on an untouched blank target
+     * (e.g. explicit `timing: 'submit'` parity gates merged into live progress).
+     */
+    alwaysSurfaceShapeIds?: ReadonlySet<string>;
+    /**
+     * Shape IDs whose constraint is a pure presence/requiredness check (e.g. `present($field)`).
+     * When such a shape fails on a blank, editable, untouched leaf field, it is deferred like a
+     * native `required` bind (`untouchedRequired: true`) until that field is touched or submitted.
+     */
+    presenceShapeIds?: ReadonlySet<string>;
 }
+/**
+ * Collect IDs of continuous error-severity shapes whose constraint is a pure presence check
+ * (`present($field)` or `not(empty($field))`), so untouched blank leaf fields defer them in
+ * Workspace Findings the same way as native `required` binds.
+ */
+export declare function collectPresenceShapeIds(definition: {
+    shapes?: ReadonlyArray<{
+        id?: string;
+        severity?: string;
+        timing?: string;
+        constraint?: string;
+    }>;
+} | undefined): Set<string>;
 /** The engine's explanation state (`IFormEngine.getExplanationState()`): every Submit warning that asks for an answer. */
 export interface ExplanationStateLike {
     instances: readonly {

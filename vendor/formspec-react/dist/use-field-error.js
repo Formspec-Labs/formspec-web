@@ -5,6 +5,37 @@ import { computed, signal as createSignal } from '@preact/signals-core';
 import { FormspecContext, useFormspecContext } from './context';
 import { useSignal } from './use-signal';
 const NO_ERRORS = createSignal([]);
+/** True when a field value contains any non-blank user or prefilled input. */
+export function isFieldValueNonEmpty(value) {
+    if (value === null || value === undefined)
+        return false;
+    if (typeof value === 'string')
+        return value.trim().length > 0;
+    if (Array.isArray(value))
+        return value.length > 0;
+    if (typeof value === 'object') {
+        const obj = value;
+        if ('amount' in obj && Object.keys(obj).every(k => k === 'amount' || k === 'currency')) {
+            return isFieldValueNonEmpty(obj.amount);
+        }
+        return Object.values(obj).some(v => isFieldValueNonEmpty(v));
+    }
+    return true;
+}
+/**
+ * Determine whether an inline field error should render.
+ * Regular bind errors wait for `touched` (or submit); Shape errors also surface
+ * immediately when the field already holds a non-empty value, but stay quiet on
+ * blank untouched fields so completeness rules do not flash red on initial load.
+ */
+export function shouldShowFieldError(field, submitted = false) {
+    if (!field.error)
+        return false;
+    if (field.touched || submitted)
+        return true;
+    const hasShapeError = field.errors.some((e) => e.severity === 'error' && e.constraintKind === 'shape');
+    return hasShapeError && isFieldValueNonEmpty(field.value);
+}
 /** Read live error-severity Shape validation results targeting an exact field or group path. */
 export function readPathShapeErrors(engine, path) {
     if (!path || !engine.shapeResults)
@@ -43,7 +74,32 @@ export function readPathShapeErrors(engine, path) {
 export function usePathShapeErrors(path) {
     const ctx = useContext(FormspecContext);
     const engine = ctx?.engine;
-    const errorsSignal = useMemo(() => (engine && path ? computed(() => readPathShapeErrors(engine, path)) : NO_ERRORS), [engine, path]);
+    const isTouched = ctx?.isTouched;
+    const touchedVersion = ctx?.touchedVersion;
+    const latestSubmit = ctx?.latestSubmit;
+    const errorsSignal = useMemo(() => (engine && path ? computed(() => {
+        const raw = readPathShapeErrors(engine, path);
+        if (raw.length === 0)
+            return raw;
+        const submitted = latestSubmit ? latestSubmit.value !== null : false;
+        if (submitted)
+            return raw;
+        touchedVersion?.value;
+        if (isTouched?.(path))
+            return raw;
+        const evaluated = engine.getEvaluatedFormState();
+        const hasActivity = evaluated.fields.some((f) => {
+            if (!f.relevant)
+                return false;
+            const matches = f.path === path
+                || f.path.startsWith(`${path}.`)
+                || f.path.startsWith(`${path}[`);
+            if (!matches)
+                return false;
+            return (!f.readonly && !f.empty) || Boolean(isTouched?.(f.path));
+        });
+        return hasActivity ? raw : [];
+    }) : NO_ERRORS), [engine, path, isTouched, touchedVersion, latestSubmit]);
     return useSignal(errorsSignal);
 }
 /**

@@ -3,7 +3,7 @@ import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-run
 /** @filedesc Section navigation, question search and live findings for Core workspace mode. */
 import { createContext, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { computed } from '@preact/signals-core';
-import { mergeSubmitTimingFindings, placementCovers, placementKey, readFormProgressFindingRows, readFormProgressFollowUpRows, stripSeverityPrefix, summarizeFormProgress, warningAcknowledgementLegend, } from '@formspec-org/layout';
+import { collectPresenceShapeIds, mergeSubmitTimingFindings, placementCovers, placementKey, readFormProgressFindingRows, readFormProgressFollowUpRows, stripSeverityPrefix, summarizeFormProgress, warningAcknowledgementLegend, } from '@formspec-org/layout';
 import { useFormspecContext } from './context';
 import { FormspecNode, renderActionGroupedChildren } from './node-renderer';
 import { useChromeText } from './use-chrome-text';
@@ -178,6 +178,7 @@ export function Workspace({ root, pages: allPages }) {
     const submitShapeIds = useMemo(() => new Set((engine.getDefinition?.()?.shapes ?? [])
         .filter((shape) => (shape.timing ?? 'continuous') === 'submit' && typeof shape.id === 'string')
         .map(shape => shape.id)), [engine]);
+    const presenceShapeIds = useMemo(() => collectPresenceShapeIds(engine.getDefinition?.()), [engine]);
     const snapshot = useMemo(() => mergeSubmitTimingFindings(liveSnapshot, submitEvaluation?.evaluated ?? null, submitShapeIds, explanationState), [liveSnapshot, submitEvaluation, submitShapeIds, explanationState]);
     // Answer edits refresh the snapshot. Search only needs to revisit membership when relevant paths change.
     const relevantPaths = useMemo(() => snapshot.fields.filter(field => field.relevant).map(field => field.path).join('\n'), [snapshot]);
@@ -193,7 +194,11 @@ export function Workspace({ root, pages: allPages }) {
         }
         return set;
     }, [submitted, touchedTick, relevant, isTouched]);
-    const progress = useMemo(() => summarizeFormProgress(pages, snapshot, explanationState, { surfacedRequiredPaths }), [pages, snapshot, explanationState, surfacedRequiredPaths]);
+    const progress = useMemo(() => summarizeFormProgress(pages, snapshot, explanationState, {
+        surfacedRequiredPaths,
+        alwaysSurfaceShapeIds: submitShapeIds,
+        presenceShapeIds,
+    }), [pages, snapshot, explanationState, surfacedRequiredPaths, submitShapeIds, presenceShapeIds]);
     const placements = useMemo(() => indexPlacements(pages), [pages]);
     const resolvePage = useCallback((path) => {
         const lookup = (target) => {
@@ -539,6 +544,41 @@ export function Workspace({ root, pages: allPages }) {
     const explainedCount = activeFindings.filter(row => row.explained).length;
     const untouchedRequiredCount = untouchedRequiredItems.length;
     const activeIssueCount = unresolvedFix + unresolvedCheck;
+    const isFindingPathTouched = (targetPath) => {
+        if (submitted !== null || surfacedRequiredPaths === 'all')
+            return true;
+        if (!targetPath)
+            return false;
+        if (surfacedRequiredPaths.has(targetPath))
+            return true;
+        for (const touchedPath of surfacedRequiredPaths) {
+            if (targetPath === '#')
+                return true;
+            if (targetPath.includes('[*]')) {
+                const normalized = touchedPath.replace(/\[\d+\]/g, '[*]');
+                if (normalized === targetPath || normalized.startsWith(`${targetPath}.`) || normalized.startsWith(`${targetPath}[`)) {
+                    return true;
+                }
+            }
+            else if (touchedPath === targetPath
+                || touchedPath.startsWith(`${targetPath}.`)
+                || touchedPath.startsWith(`${targetPath}[`)) {
+                return true;
+            }
+        }
+        return false;
+    };
+    const touchedErrorSections = new Set();
+    let formHasTouchedError = submitted !== null;
+    for (const row of activeFindings) {
+        if (row.severity !== 'error' || row.explained)
+            continue;
+        if (isFindingPathTouched(row.resultPath)) {
+            formHasTouchedError = true;
+            if (row.sectionId)
+                touchedErrorSections.add(row.sectionId);
+        }
+    }
     const filledSummary = progress.form.total === 0
         ? 'Progress will appear when there are questions to answer.'
         : chrome('workspace.filled', { filled: progress.form.filled, total: progress.form.total });
@@ -565,7 +605,7 @@ export function Workspace({ root, pages: allPages }) {
         && !hasRenderedGroupNode(active.content, active.titleBind)
         ? active.titleBind
         : undefined;
-    return (_jsx("div", { className: "formspec-workspace-container", children: _jsx(WorkspaceFieldJump.Provider, { value: jumpTo, children: _jsxs("div", { className: "formspec-workspace", "data-single-section": hasMultipleSections ? undefined : 'true', "data-findings-initial": submitted === null && touchedTick === 0 ? 'true' : undefined, ref: containerRef, children: [_jsxs("div", { className: "formspec-workspace__mobile-findings-bar", "data-workspace-mobile-bar": "findings", children: [_jsxs("span", { className: "formspec-workspace__mobile-findings-counts", children: [unresolvedFix > 0 && (_jsxs("span", { className: "formspec-workspace__section-badge formspec-workspace__section-badge--fix", children: [unresolvedFix, " to fix"] })), untouchedRequiredCount > 0 && (_jsxs("span", { className: "formspec-workspace__section-badge formspec-workspace__section-badge--required", children: [untouchedRequiredCount, " required"] })), unresolvedCheck > 0 && (_jsxs("span", { className: "formspec-workspace__section-badge formspec-workspace__section-badge--check", children: [unresolvedCheck, " to check"] })), activeIssueCount === 0 && untouchedRequiredCount === 0 && (_jsx("span", { children: filledSummary }))] }), _jsxs("button", { type: "button", className: "formspec-workspace__mobile-findings-jump formspec-focus-ring", onClick: scrollToFindings, children: [chrome('workspace.findings'), " (", activeIssueCount, ")"] })] }), hasMultipleSections && (_jsxs("div", { className: "formspec-workspace__navigation", "data-mobile-open": mobileNavOpen ? 'true' : 'false', children: [_jsxs("button", { type: "button", className: "formspec-workspace__nav-toggle formspec-focus-ring", "aria-expanded": mobileNavOpen, "aria-controls": navBodyId, onClick: () => setMobileNavOpen(open => !open), children: [_jsxs("span", { children: [titles[activeIndex] ?? chrome('workspace.sections'), " (", activeIndex + 1, "/", namedPages.length, ")"] }), _jsx("span", { "aria-hidden": "true", children: mobileNavOpen ? '▴' : '▾' })] }), _jsxs("div", { id: navBodyId, className: "formspec-workspace__nav-body", children: [searchBlock, _jsx("nav", { "aria-label": chrome('workspace.sections'), children: _jsx("ul", { children: pages.map((page, i) => {
+    return (_jsx("div", { className: "formspec-workspace-container", children: _jsx(WorkspaceFieldJump.Provider, { value: jumpTo, children: _jsxs("div", { className: "formspec-workspace", "data-single-section": hasMultipleSections ? undefined : 'true', ref: containerRef, children: [_jsxs("div", { className: "formspec-workspace__mobile-findings-bar", "data-workspace-mobile-bar": "findings", children: [_jsxs("span", { className: "formspec-workspace__mobile-findings-counts", children: [unresolvedFix > 0 && (_jsxs("span", { className: "formspec-workspace__section-badge formspec-workspace__section-badge--fix", "data-untouched": !formHasTouchedError ? 'true' : undefined, children: [unresolvedFix, " to fix"] })), untouchedRequiredCount > 0 && (_jsxs("span", { className: "formspec-workspace__section-badge formspec-workspace__section-badge--required", children: [untouchedRequiredCount, " required"] })), unresolvedCheck > 0 && (_jsxs("span", { className: "formspec-workspace__section-badge formspec-workspace__section-badge--check", children: [unresolvedCheck, " to check"] })), activeIssueCount === 0 && untouchedRequiredCount === 0 && (_jsx("span", { children: filledSummary }))] }), _jsxs("button", { type: "button", className: "formspec-workspace__mobile-findings-jump formspec-focus-ring", onClick: scrollToFindings, children: [chrome('workspace.findings'), " (", activeIssueCount, ")"] })] }), hasMultipleSections && (_jsxs("div", { className: "formspec-workspace__navigation", "data-mobile-open": mobileNavOpen ? 'true' : 'false', children: [_jsxs("button", { type: "button", className: "formspec-workspace__nav-toggle formspec-focus-ring", "aria-expanded": mobileNavOpen, "aria-controls": navBodyId, onClick: () => setMobileNavOpen(open => !open), children: [_jsxs("span", { children: [titles[activeIndex] ?? chrome('workspace.sections'), " (", activeIndex + 1, "/", namedPages.length, ")"] }), _jsx("span", { "aria-hidden": "true", children: mobileNavOpen ? '▴' : '▾' })] }), _jsxs("div", { id: navBodyId, className: "formspec-workspace__nav-body", children: [searchBlock, _jsx("nav", { "aria-label": chrome('workspace.sections'), children: _jsx("ul", { children: pages.map((page, i) => {
                                                 if (!page.id)
                                                     return null;
                                                 const sectionCounts = progress.sections[i]?.counts;
@@ -578,8 +618,8 @@ export function Workspace({ root, pages: allPages }) {
                                                     ? Math.max(Math.sqrt(total / largestSection), 0.16)
                                                     : 0;
                                                 const fillPct = total > 0 ? Math.min(100, (100 * filled) / total) : 0;
-                                                return (_jsxs("li", { className: "formspec-workspace__section-item", "data-current": page === active ? 'true' : undefined, children: [sectionLink(page, titles[i], progressId), progressId && _jsx("span", { id: progressId, hidden: true, children: chrome('workspace.filled', { filled, total }) }), (total > 0 || toFix > 0 || toCheck > 0) && (_jsxs("div", { className: "formspec-workspace__section-meta", "aria-hidden": "true", children: [total > 0 && (_jsx("span", { className: "formspec-workspace__section-bar-track", children: _jsx("span", { className: "formspec-workspace__section-bar", style: { inlineSize: `${100 * barScale}%` }, children: _jsx("span", { className: "formspec-workspace__section-bar-fill", style: { inlineSize: `${fillPct}%` } }) }) })), _jsxs("span", { className: "formspec-workspace__section-counts", children: [total > 0 && _jsxs("span", { className: "formspec-workspace__section-fraction", children: [filled, "/", total] }), toFix > 0 && _jsx("span", { className: "formspec-workspace__section-badge formspec-workspace__section-badge--fix", children: toFix }), toCheck > 0 && _jsx("span", { className: "formspec-workspace__section-badge formspec-workspace__section-badge--check", children: toCheck })] })] }))] }, page.id));
-                                            }) }) })] })] })), _jsxs("div", { className: "formspec-workspace__content", "data-formspec-section": active?.id ?? '', "data-defer-submit": deferSubmit || undefined, children: [_jsx(Heading, { ref: heading, tabIndex: -1, children: titles[activeIndex] ?? formTitle }), _jsx("p", { role: "status", children: notice }), !hasMultipleSections && relevant.size > 12 && (_jsx("div", { className: "formspec-workspace__inline-search", children: searchBlock })), root.children.filter(node => !content.has(node) && node.component === 'ValidationSummary').map(node => _jsx(FormspecNode, { node: node }, node.id)), _jsx(HeadingLevelContext.Provider, { value: level + 1, children: activeContent }), activeSectionWarningPath && _jsx(WarningExplanations, { path: activeSectionWarningPath }), _jsx(WarningExplanations, {}), pages.length > 1 && _jsxs("div", { className: "formspec-workspace__previous-next", children: [_jsx("button", { type: "button", disabled: activeIndex === 0, onClick: () => navigate(pages[activeIndex - 1]), children: chrome('wizard.previous') }), _jsx("button", { type: "button", disabled: activeIndex === pages.length - 1, onClick: () => navigate(pages[activeIndex + 1]), children: chrome('wizard.next') })] }), renderActionGroupedChildren(trailingShared)] }), _jsxs("aside", { ref: findingsAsideRef, className: "formspec-workspace__findings", "aria-labelledby": findingsHeading, children: [_jsx(Heading, { ref: findingsHeadingRef, id: findingsHeading, tabIndex: -1, children: chrome('workspace.findings') }), _jsx("p", { children: filledSummary }), (unresolvedFix > 0 || untouchedRequiredCount > 0 || unresolvedCheck > 0 || explainedCount > 0) && (_jsxs("div", { className: "formspec-workspace__findings-summary", children: [unresolvedFix > 0 && (_jsxs("span", { className: "formspec-workspace__section-badge formspec-workspace__section-badge--fix", children: [unresolvedFix, " to fix"] })), untouchedRequiredCount > 0 && (_jsxs("span", { className: "formspec-workspace__section-badge formspec-workspace__section-badge--required", children: [untouchedRequiredCount, " required"] })), unresolvedCheck > 0 && (_jsxs("span", { className: "formspec-workspace__section-badge formspec-workspace__section-badge--check", children: [unresolvedCheck, " to check"] })), explainedCount > 0 && (_jsxs("span", { className: "formspec-workspace__finding-status", children: [explainedCount, " explained"] }))] })), snapshot.report === null && _jsx("p", { children: chrome('workspace.validationUnavailable') }), activeFindings.length > 0 && _jsx("ul", { children: activeFindings.map(row => {
+                                                return (_jsxs("li", { className: "formspec-workspace__section-item", "data-current": page === active ? 'true' : undefined, children: [sectionLink(page, titles[i], progressId), progressId && _jsx("span", { id: progressId, hidden: true, children: chrome('workspace.filled', { filled, total }) }), (total > 0 || toFix > 0 || toCheck > 0) && (_jsxs("div", { className: "formspec-workspace__section-meta", "aria-hidden": "true", children: [total > 0 && (_jsx("span", { className: "formspec-workspace__section-bar-track", children: _jsx("span", { className: "formspec-workspace__section-bar", style: { inlineSize: `${100 * barScale}%` }, children: _jsx("span", { className: "formspec-workspace__section-bar-fill", style: { inlineSize: `${fillPct}%` } }) }) })), _jsxs("span", { className: "formspec-workspace__section-counts", children: [total > 0 && _jsxs("span", { className: "formspec-workspace__section-fraction", children: [filled, "/", total] }), toFix > 0 && (_jsx("span", { className: "formspec-workspace__section-badge formspec-workspace__section-badge--fix", "data-untouched": submitted === null && !touchedErrorSections.has(page.id) ? 'true' : undefined, children: toFix })), toCheck > 0 && _jsx("span", { className: "formspec-workspace__section-badge formspec-workspace__section-badge--check", children: toCheck })] })] }))] }, page.id));
+                                            }) }) })] })] })), _jsxs("div", { className: "formspec-workspace__content", "data-formspec-section": active?.id ?? '', "data-defer-submit": deferSubmit || undefined, children: [_jsx(Heading, { ref: heading, tabIndex: -1, children: titles[activeIndex] ?? formTitle }), _jsx("p", { role: "status", children: notice }), !hasMultipleSections && relevant.size > 12 && (_jsx("div", { className: "formspec-workspace__inline-search", children: searchBlock })), root.children.filter(node => !content.has(node) && node.component === 'ValidationSummary').map(node => _jsx(FormspecNode, { node: node }, node.id)), _jsx(HeadingLevelContext.Provider, { value: level + 1, children: activeContent }), activeSectionWarningPath && _jsx(WarningExplanations, { path: activeSectionWarningPath }), _jsx(WarningExplanations, {}), pages.length > 1 && _jsxs("div", { className: "formspec-workspace__previous-next", children: [_jsx("button", { type: "button", disabled: activeIndex === 0, onClick: () => navigate(pages[activeIndex - 1]), children: chrome('wizard.previous') }), _jsx("button", { type: "button", disabled: activeIndex === pages.length - 1, onClick: () => navigate(pages[activeIndex + 1]), children: chrome('wizard.next') })] }), renderActionGroupedChildren(trailingShared)] }), _jsxs("aside", { ref: findingsAsideRef, className: "formspec-workspace__findings", "aria-labelledby": findingsHeading, children: [_jsx(Heading, { ref: findingsHeadingRef, id: findingsHeading, tabIndex: -1, children: chrome('workspace.findings') }), _jsx("p", { children: filledSummary }), (unresolvedFix > 0 || untouchedRequiredCount > 0 || unresolvedCheck > 0 || explainedCount > 0) && (_jsxs("div", { className: "formspec-workspace__findings-summary", children: [unresolvedFix > 0 && (_jsxs("span", { className: "formspec-workspace__section-badge formspec-workspace__section-badge--fix", "data-untouched": !formHasTouchedError ? 'true' : undefined, children: [unresolvedFix, " to fix"] })), untouchedRequiredCount > 0 && (_jsxs("span", { className: "formspec-workspace__section-badge formspec-workspace__section-badge--required", children: [untouchedRequiredCount, " required"] })), unresolvedCheck > 0 && (_jsxs("span", { className: "formspec-workspace__section-badge formspec-workspace__section-badge--check", children: [unresolvedCheck, " to check"] })), explainedCount > 0 && (_jsxs("span", { className: "formspec-workspace__finding-status", children: [explainedCount, " explained"] }))] })), snapshot.report === null && _jsx("p", { children: chrome('workspace.validationUnavailable') }), activeFindings.length > 0 && _jsx("ul", { children: activeFindings.map(row => {
                                     const page = row.sectionId && pages.find(page => page.id === row.sectionId);
                                     const cleanedText = stripSeverityPrefix(row.text) || row.text;
                                     const message = chrome(row.severity === 'error' ? 'workspace.error'
@@ -592,7 +632,10 @@ export function Workspace({ root, pages: allPages }) {
                                     const acknowledgement = followUp?.kind === 'group'
                                         ? workspaceNavigation?.acknowledgementLink?.(followUp.code)
                                         : undefined;
-                                    return (_jsx("li", { className: `formspec-shape-${row.severity}`, "data-severity": row.severity, "data-finding-scope": scope, "data-explained": row.explained ? 'true' : undefined, "data-follow-up": followUp && (followUp.kind === 'group' ? followUp.code : followUp.shapeId), children: acknowledgement ? (_jsx("a", { href: acknowledgement.href, onClick: event => {
+                                    const isFindingUntouched = row.severity === 'error'
+                                        && !row.explained
+                                        && !isFindingPathTouched(row.resultPath);
+                                    return (_jsx("li", { className: `formspec-shape-${row.severity}`, "data-severity": row.severity, "data-finding-scope": scope, "data-finding-untouched": isFindingUntouched ? 'true' : undefined, "data-explained": row.explained ? 'true' : undefined, "data-follow-up": followUp && (followUp.kind === 'group' ? followUp.code : followUp.shapeId), children: acknowledgement ? (_jsx("a", { href: acknowledgement.href, onClick: event => {
                                                 if (!acknowledgement.navigate || !isPlainClick(event))
                                                     return;
                                                 event.preventDefault();

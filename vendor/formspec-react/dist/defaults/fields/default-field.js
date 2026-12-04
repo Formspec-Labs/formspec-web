@@ -8,6 +8,7 @@ import { renderControl } from './render-control';
 import { needTraceAttrs, projectionMetadataAttrs } from '../../projection-metadata.js';
 import { useSemanticFieldControl } from '../../use-semantic-field-control.js';
 import { useChromeText } from '../../use-chrome-text';
+import { shouldShowFieldError } from '../../use-field-error';
 /** Definition item `prefix`/`suffix` (core §4.2.3) for the field at instance `path`. */
 function itemAdornments(engine, path) {
     const item = findItemByKey(engine.getDefinition().items ?? [], path);
@@ -35,8 +36,7 @@ export function DefaultField({ field, node }) {
     const isProtected = !field.visible && field.disabledDisplay === 'protected';
     const isReadonly = field.readonly || isProtected;
     useSemanticFieldControl(field, isReadonly);
-    const hasShapeError = field.errors.some((e) => e.severity === 'error' && e.constraintKind === 'shape');
-    const showError = !!(field.error && (field.touched || hasShapeError));
+    const showError = shouldShowFieldError(field);
     const themeClass = node.cssClasses?.join(' ') || '';
     const graphAttrs = projectionMetadataAttrs(node);
     const { engine, registryEntries, resolveFieldHelp, admitFieldHelpUri, fieldHelpLabel, } = useFormspecContext();
