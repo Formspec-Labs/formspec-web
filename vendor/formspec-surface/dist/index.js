@@ -20,7 +20,7 @@ export { STATIC_CONTENT_KINDS, planStaticContent, resolveHeadingLevel, resolveRo
 export { planExperienceUnit, } from './experience-unit.js';
 export { planRoute, } from './slot-plan.js';
 export { catalogResponseSelection, createDocumentResourceDataSourceLoader, dataSourceAvailableToWidget, loadWidgetDataInputs, resolveDataSourceDescriptor, } from './data-source-loader.js';
-export { responseSourceLoader, catalogResponseDigest, catalogResponseProjection } from './response-source-loader.js';
+export { responseSourceLoader, catalogResponseDigest, catalogResponseProjection, collectCatalogResponseList, } from './response-source-loader.js';
 export { filingAction } from './filing-action.js';
 export { dataSourceAvailableToDefinitionForm, loadDefinitionFormInitialData, planDefinitionFormInitialData, } from './definition-form-initial-data.js';
 export { createSurfaceSemanticOutputRegistry, } from './semantic-output.js';

@@ -6,8 +6,11 @@
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Formspec-org/formspec.git",
+    "url": "git+https://github.com/Formspec-Labs/formspec.git",
     "directory": "packages/formspec-surface"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -22,6 +25,14 @@
     }
   },
   "sideEffects": false,
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
   "dependencies": {
     "@formspec-org/app-graph": "^2.1.0",
     "@formspec-org/engine": "^2.1.0",
@@ -30,7 +41,9 @@
     "@formspec-org/types": "^0.2.1",
     "semver": "^7.8.1"
   },
-  "files": [
-    "dist"
-  ]
+  "devDependencies": {
+    "@types/semver": "^7.7.1",
+    "typescript": "^5.0.0",
+    "vitest": "^4.1.2"
+  }
 }

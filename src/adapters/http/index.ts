@@ -119,9 +119,15 @@ export {
 
 export {
   HttpWosReviewMemosClient,
+  WOS_CANONICAL_DISPOSITIONS,
+  createMemoryWosReviewMemosClient,
+  isWosDispositionLocked,
   verifySubjectReviewExportDigest,
   type HttpWosReviewMemosClientConfig,
+  type MemoryWosReviewMemoCaseSeed,
+  type MemoryWosReviewMemosClient,
   type WosAppendReviewEntryRequest,
+  type WosCanonicalDisposition,
   type WosCaseReviewMemoResponse,
   type WosCaseSubjectReopensResponse,
   type WosCreateReviewFindingRequest,
@@ -132,6 +138,7 @@ export {
   type WosResolveReviewFindingRequest,
   type WosReviewFinding,
   type WosReviewMemoRequestOptions,
+  type WosReviewMemosPort,
   type WosSubjectReopenRecord,
 } from './wos-review-memos.ts';
 

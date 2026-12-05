@@ -1681,9 +1681,11 @@ export class HttpDraftPort implements DraftPort {
     queries: readonly FormStatusQuery[],
     input: { previewScope: string | undefined; signal: AbortSignal },
   ): Promise<ReadonlyMap<string, FormStatusObservation>> => {
-    const unavailableMap = (): Map<string, FormStatusObservation> =>
+    const unavailableMap = (
+      items: readonly FormStatusQuery[] = queries,
+    ): Map<string, FormStatusObservation> =>
       new Map(
-        queries.map((q) => [
+        items.map((q) => [
           q.key,
           { draft: { status: 'unavailable' }, filing: { status: 'unavailable' } },
         ]),
@@ -1699,59 +1701,79 @@ export class HttpDraftPort implements DraftPort {
     }
 
     const scope = this.effectiveScope(input.previewScope);
-    try {
-      const res = await this.readProgressBatchRaw({
-        scope,
-        includeFilings: this.includeFilings,
-        queries,
-        signal: input.signal,
-      });
-      if (res.status !== 200 || !isRecord(res.parsed) || !isRecord(res.parsed.results)) {
-        return unavailableMap();
-      }
-      const resultsObj = res.parsed.results;
-      const filingsObj = isRecord(res.parsed.filings) ? res.parsed.filings : undefined;
-      const subjectsObj = isRecord(res.parsed.subjects) ? res.parsed.subjects : undefined;
-      const subjectMatchesObj = isRecord(res.parsed.subjectMatches)
-        ? res.parsed.subjectMatches
-        : undefined;
-      const out = new Map<string, FormStatusObservation>();
-      for (const query of queries) {
-        const rawDraft = resultsObj[query.key];
-        const draft = parseDraftObservation(rawDraft);
-        const filing = parseFilingObservation(filingsObj?.[query.key]);
-        const rawSubjectMatch =
-          parseSubjectMatchStatus(subjectMatchesObj?.[query.key]) ??
-          (isRecord(rawDraft) ? parseSubjectMatchStatus(rawDraft.subjectMatch) : undefined);
-        const resolvedSubject =
-          parseSubject(subjectsObj?.[query.key]) ??
-          (isRecord(rawDraft) ? parseSubject(rawDraft.subject) : undefined);
-        if (rawSubjectMatch === 'none' || rawSubjectMatch === 'ambiguous') {
-          out.set(query.key, {
-            draft: { status: draft.status === 'absent' ? 'absent' : 'unavailable' },
-            filing: { status: filing.status === 'none' ? 'none' : 'unavailable' },
-            subjectMatch: rawSubjectMatch,
-          });
-        } else if (
-          rawSubjectMatch === 'matched' &&
-          resolvedSubject &&
-          draft.status !== 'denied' &&
-          filing.status !== 'denied'
-        ) {
-          out.set(query.key, {
-            draft,
-            filing,
-            subject: resolvedSubject,
-            subjectMatch: 'matched',
-          });
-        } else {
-          out.set(query.key, { draft, filing });
+    const readBatch = async (
+      batch: readonly FormStatusQuery[],
+    ): Promise<Map<string, FormStatusObservation>> => {
+      if (input.signal.aborted) return unavailableMap(batch);
+      try {
+        const res = await this.readProgressBatchRaw({
+          scope,
+          includeFilings: this.includeFilings,
+          queries: batch,
+          signal: input.signal,
+        });
+        if (res.status !== 200 || !isRecord(res.parsed) || !isRecord(res.parsed.results)) {
+          return unavailableMap(batch);
         }
+        const resultsObj = res.parsed.results;
+        const filingsObj = isRecord(res.parsed.filings) ? res.parsed.filings : undefined;
+        const subjectsObj = isRecord(res.parsed.subjects) ? res.parsed.subjects : undefined;
+        const subjectMatchesObj = isRecord(res.parsed.subjectMatches)
+          ? res.parsed.subjectMatches
+          : undefined;
+        const out = new Map<string, FormStatusObservation>();
+        for (const query of batch) {
+          const rawDraft = resultsObj[query.key];
+          const draft = parseDraftObservation(rawDraft);
+          const filing = parseFilingObservation(filingsObj?.[query.key]);
+          const rawSubjectMatch =
+            parseSubjectMatchStatus(subjectMatchesObj?.[query.key]) ??
+            (isRecord(rawDraft) ? parseSubjectMatchStatus(rawDraft.subjectMatch) : undefined);
+          const resolvedSubject =
+            parseSubject(subjectsObj?.[query.key]) ??
+            (isRecord(rawDraft) ? parseSubject(rawDraft.subject) : undefined);
+          if (rawSubjectMatch === 'none' || rawSubjectMatch === 'ambiguous') {
+            out.set(query.key, {
+              draft: { status: draft.status === 'absent' ? 'absent' : 'unavailable' },
+              filing: { status: filing.status === 'none' ? 'none' : 'unavailable' },
+              subjectMatch: rawSubjectMatch,
+            });
+          } else if (
+            rawSubjectMatch === 'matched' &&
+            resolvedSubject &&
+            draft.status !== 'denied' &&
+            filing.status !== 'denied'
+          ) {
+            out.set(query.key, {
+              draft,
+              filing,
+              subject: resolvedSubject,
+              subjectMatch: 'matched',
+            });
+          } else {
+            out.set(query.key, { draft, filing });
+          }
+        }
+        return out;
+      } catch {
+        return unavailableMap(batch);
       }
-      return out;
-    } catch {
-      return unavailableMap();
+    };
+
+    // Source `/drafts/progress` accepts at most 100 queries per request.
+    const maxBatchSize = 100;
+    if (queries.length <= maxBatchSize) {
+      return readBatch(queries);
     }
+    const merged = new Map<string, FormStatusObservation>();
+    for (let offset = 0; offset < queries.length; offset += maxBatchSize) {
+      const batch = queries.slice(offset, offset + maxBatchSize);
+      const result = await readBatch(batch);
+      for (const [key, observation] of result) {
+        merged.set(key, observation);
+      }
+    }
+    return merged;
   };
 }
 

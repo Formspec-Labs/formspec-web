@@ -40,4 +40,14 @@ export {
   type MultiSpaceHostedSurfaceRuntime,
 } from './hosted-surface.ts';
 
+export {
+  classifyStandardWorkflowAction,
+  createWosWorkflowActionExecutor,
+  type WosWorkflowActionContext,
+  type WosWorkflowActionExecutorOptions,
+  type WosWorkflowActionKind,
+  type WosWorkflowActionRuntime,
+  type WosWorkflowAuditEntry,
+} from './wos-workflow-actions.ts';
+
 export type { NativeHostEventCapability } from '../shared/native-host-events.ts';

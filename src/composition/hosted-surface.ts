@@ -13,7 +13,7 @@ import {
   type ResolvedBundle,
   type StatusReader,
 } from '@formspec-org/surface';
-import type { DraftActionInvoker } from '@formspec-org/surface-react';
+import type { DraftActionInvoker, SurfaceWidgetActionExecutor } from '@formspec-org/surface-react';
 import { starterWidgetModule, type SurfaceHostAdapters } from '@formspec-org/surface-react';
 import type {
   DefinitionResponseSelectionRequest,
@@ -32,6 +32,8 @@ import { HttpGrantedSpacesAdapter } from '../adapters/http/granted-spaces.ts';
 import { defaultFormIdResolver, type FormIdResolver } from '../adapters/http/form-id.ts';
 import { HttpClient, type FetchLike } from '../adapters/http/http-client.ts';
 import { createWosReviewDispositionStatusReader } from '../adapters/http/wos-review-dispositions.ts';
+import { HttpWosReviewMemosClient } from '../adapters/http/wos-review-memos.ts';
+import { createWosWorkflowActionExecutor } from './wos-workflow-actions.ts';
 import { createSurfaceDataSourcePayloadValidator } from '../adapters/schema/index.ts';
 import type { GrantedSpace, GrantedSpacesPort } from '../ports/granted-spaces.ts';
 import {
@@ -57,9 +59,11 @@ export interface HostedSurfaceRuntimeConfig {
   readonly resolveForm?: FormTargetResolver;
   readonly formIdResolver?: FormIdResolver;
   readonly definitions?: ReadonlyMap<string, FormDefinition>;
-  readonly author?: { readonly id: string; readonly name?: string };
+  readonly author?: { readonly id: string; readonly name?: string; readonly role?: string };
   /** Optional fallback data source loader for non-response sources. */
   readonly baseDataSourceLoader?: DataSourceLoader;
+  /** Optional widget action executor override; defaults to WOS workflow executor when `wosBaseUrl` is set. */
+  readonly widgetActionExecutor?: SurfaceWidgetActionExecutor;
   /** Whether `readSummaries` requests filing/disposition joins (default `true`). */
   readonly includeFilings?: boolean;
   /** Optional resolved Surface bundle supplying definition, widget, component, authorizer, and schema validation defaults. */
@@ -87,6 +91,8 @@ export interface HostedSurfaceRuntime {
   readonly scope: string;
   readonly draftPort: HttpDraftPort;
   readonly responseSelector: HttpResponseSelector;
+  /** Scoped WOS review-memos client, populated when `wosBaseUrl` is configured. */
+  readonly reviewMemos?: HttpWosReviewMemosClient;
   readonly adapters: SurfaceHostAdapters;
   readonly startUnit: (
     input: DraftStartInput & { readonly expectedPins?: DraftRecord['pins'] },
@@ -239,12 +245,29 @@ export function createHostedSurfaceRuntime(
   });
 
   const responseLoader = responseSourceLoader(responseSelector);
-  const dataSourceLoader: DataSourceLoader = (request) => {
+  const dataSourceLoader: DataSourceLoader = async (request) => {
     if (request.responseSelection !== undefined) {
       return responseLoader(request);
     }
     if (config.baseDataSourceLoader) {
-      return config.baseDataSourceLoader(request);
+      const result = await config.baseDataSourceLoader(request);
+      if (result.status === 'loaded') return result;
+      if (request.descriptor.sourceRef !== 'host:workflow-actor' || !config.author) {
+        return result;
+      }
+    }
+    if (request.descriptor.sourceRef === 'host:workflow-actor' && config.author) {
+      return {
+        status: 'loaded',
+        catalogRef: request.descriptor.catalogRef,
+        sourceRef: request.descriptor.sourceRef,
+        freshness: 'fresh',
+        value: {
+          id: config.author.id,
+          displayName: config.author.name ?? config.author.id,
+          ...(config.author.role ? { role: config.author.role } : {}),
+        },
+      };
     }
     return { status: 'unavailable', reason: 'Data source unavailable' };
   };
@@ -261,20 +284,34 @@ export function createHostedSurfaceRuntime(
     });
 
   const wosBaseUrl = config.wosBaseUrl?.trim();
+  const wosToken = config.wosAccessToken ?? config.accessToken;
+  const wosFetch = config.wosFetchImpl ?? config.fetchImpl;
+  const reviewMemos = wosBaseUrl
+    ? new HttpWosReviewMemosClient({
+        baseUrl: wosBaseUrl,
+        ...(resolvedScopeKey !== undefined ? { scopeKey: resolvedScopeKey } : {}),
+        ...(wosToken !== undefined
+          ? {
+              accessToken:
+                typeof wosToken === 'function' ? () => wosToken(config.scope) : wosToken,
+            }
+          : {}),
+        ...(wosFetch !== undefined ? { fetchImpl: wosFetch } : {}),
+      })
+    : undefined;
   const readSummaries = wosBaseUrl
     ? createWosReviewDispositionStatusReader({
         baseReadSummaries: scopedReadSummaries,
         wosBaseUrl,
         ...(resolvedScopeKey !== undefined ? { scopeKey: resolvedScopeKey } : {}),
         ...(effectiveScopeKeys ? { scopeKeys: effectiveScopeKeys } : {}),
-        ...(config.wosAccessToken !== undefined || config.accessToken !== undefined
-          ? { accessToken: config.wosAccessToken ?? config.accessToken }
-          : {}),
-        ...(config.wosFetchImpl !== undefined || config.fetchImpl !== undefined
-          ? { fetchImpl: config.wosFetchImpl ?? config.fetchImpl }
-          : {}),
+        ...(wosToken !== undefined ? { accessToken: wosToken } : {}),
+        ...(wosFetch !== undefined ? { fetchImpl: wosFetch } : {}),
       })
     : scopedReadSummaries;
+  const widgetActionExecutor =
+    config.widgetActionExecutor
+    ?? (reviewMemos ? createWosWorkflowActionExecutor({ reviewMemos }).widgetActionExecutor : undefined);
 
   const definitionActionInvoker: DraftActionInvoker = async ({
     document, actionRef, ports, nodeId, invocationContext, draftFence,
@@ -334,6 +371,7 @@ export function createHostedSurfaceRuntime(
     responses: responseSelector,
     readSummaries,
     definitionActionInvoker,
+    ...(widgetActionExecutor ? { widgetActionExecutor } : {}),
     dataSourceLoader,
     ...(widgetModuleIds.length > 0
       ? { widgetModules: widgetModuleIds.map((id) => starterWidgetModule(id)) }
@@ -347,6 +385,7 @@ export function createHostedSurfaceRuntime(
     scope: config.scope,
     draftPort,
     responseSelector,
+    ...(reviewMemos ? { reviewMemos } : {}),
     adapters,
     startUnit: (input) => draftPort.startUnit(input),
     async resolveDefinitionInstances(definition, key, pins, signal) {
@@ -513,6 +552,7 @@ export function createMultiSpaceHostedSurfaceRuntime(
       ...(config.definitions ? { definitions: config.definitions } : {}),
       ...(config.author ? { author: config.author } : {}),
       ...(config.baseDataSourceLoader ? { baseDataSourceLoader: config.baseDataSourceLoader } : {}),
+      ...(config.widgetActionExecutor ? { widgetActionExecutor: config.widgetActionExecutor } : {}),
       ...(config.includeFilings !== undefined ? { includeFilings: config.includeFilings } : {}),
       ...(config.bundle ? { bundle: config.bundle } : {}),
       ...(config.wosBaseUrl ? { wosBaseUrl: config.wosBaseUrl } : {}),

@@ -6,8 +6,11 @@
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Formspec-org/formspec.git",
+    "url": "git+https://github.com/Formspec-Labs/formspec.git",
     "directory": "packages/formspec-surface-react"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -26,6 +29,20 @@
     },
     "./formspec-surface.css": "./dist/formspec-surface.css"
   },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "schema:generate": "node scripts/generate-signing-source-schema.mjs",
+    "schema:check": "node scripts/generate-signing-source-schema.mjs --check",
+    "build": "npm run schema:check && tsc && node scripts/copy-css.mjs",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@formspec-org/integrity-canonical": "^0.1.1",
+    "canonicalize": "^3.0.0"
+  },
   "peerDependencies": {
     "@formspec-org/app-graph": "^2.0.2",
     "@formspec-org/engine": "^2.0.2",
@@ -35,11 +52,18 @@
     "@formspec-org/types": "^0.2.0",
     "react": "^18.0.0 || ^19.0.0"
   },
-  "files": [
-    "dist"
-  ],
-  "dependencies": {
-    "@formspec-org/integrity-canonical": "^0.1.1",
-    "canonicalize": "^3.0.0"
+  "devDependencies": {
+    "@formspec-org/app-graph": "*",
+    "@formspec-org/engine": "*",
+    "@formspec-org/layout": "*",
+    "@formspec-org/react": "*",
+    "@formspec-org/surface": "*",
+    "@formspec-org/types": "*",
+    "@types/react": "^19.0.0",
+    "happy-dom": "^17.6.1",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "typescript": "^5.0.0",
+    "vitest": "^4.1.2"
   }
 }

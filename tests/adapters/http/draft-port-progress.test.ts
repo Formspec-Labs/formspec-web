@@ -88,4 +88,42 @@ describe('HttpDraftPort progressSummary section serialization', () => {
       { id: 'named-sec', fields: ['d'] },
     ]);
   });
+
+  it('chunks readSummaries requests into batches of 100 queries and merges all results', async () => {
+    const batchSizes: number[] = [];
+    const { fetch } = recordingFetch((request) => {
+      const path = new URL(request.url).pathname;
+      if (request.method === 'POST' && path === '/drafts/progress') {
+        const body = request.body as { queries: Array<{ key: string }> };
+        batchSizes.push(body.queries.length);
+        const results: Record<string, { status: 'absent' }> = {};
+        for (const q of body.queries) results[q.key] = { status: 'absent' };
+        return jsonResponse({ results });
+      }
+      return jsonResponse({ detail: 'unexpected route' }, 500);
+    });
+
+    const port = new HttpDraftPort({
+      baseUrl: 'https://source.example.test',
+      scopeKeys: { main: SCOPE_KEY },
+      fetchImpl: fetch,
+      resolveForm: async () => ({ formId: 'rules', formVersionId: 'fv-1' }),
+    });
+
+    const queries = Array.from({ length: 205 }, (_, index) => ({
+      key: `q-${index}`,
+      definitionUrl: DEF_URL,
+      definitionVersion: '1.0.0',
+      sections: [],
+    }));
+    const summaries = await port.readSummaries(queries, {
+      previewScope: 'main',
+      signal: new AbortController().signal,
+    });
+
+    expect(batchSizes).toEqual([100, 100, 5]);
+    expect(summaries.size).toBe(205);
+    expect(summaries.get('q-0')?.draft.status).toBe('absent');
+    expect(summaries.get('q-204')?.draft.status).toBe('absent');
+  });
 });
