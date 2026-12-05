@@ -9,7 +9,7 @@
  */
 export { resolvePresentation, resolveWidget, setTailwindMerge, } from './theme-resolver.js';
 export type { ThemeDocument, PresentationBlock, ItemDescriptor, AccessibilityBlock, ThemeSelector, SelectorMatch, Tier1Hints, FormspecDataType, Page, Region, LayoutHints, StyleHints, } from './theme-resolver.js';
-export { resolveToken, emitMergedThemeCssVars } from './tokens.js';
+export { resolveToken, emitMergedThemeCssVars, deriveSafePrimaryTokens } from './tokens.js';
 export { resolveResponsiveProps, extractBreakpointEntries, matchBreakpoint, type BreakpointSpec, } from './responsive.js';
 export { interpolateParams } from './params.js';
 export { getDefaultComponent } from './defaults.js';
@@ -21,6 +21,10 @@ export { describeWizardStep, findAuthoredPageSection, hasWizardSections, placeme
 export type { PageSequenceEntry, PageSequenceOptions } from './page-sequence.js';
 export { planPageMode, type WorkspacePage } from './plan-page-mode.js';
 export * from './form-progress.js';
+export { FIELD_RULER_STATE_LABELS, FIELD_RULER_TICK_STATES, fieldRulerTicksFromProgress, summarizeFieldRuler, } from './field-ruler.js';
+export type { FieldRulerSummary, FieldRulerTick, FieldRulerTickState } from './field-ruler.js';
+export { formatLedgerNumber, ledgerFigure, parseShorthandNumber } from './shorthand-number.js';
+export type { FormatLedgerNumberOptions, ShorthandNumberOptions, ShorthandNumberResult } from './shorthand-number.js';
 export { positionPopupNearTrigger, clearPopupFixedPosition, POPUP_EDGE_PADDING, POPUP_TRIGGER_GAP, MODAL_FIRST_FOCUSABLE_SELECTOR, } from './popup-position.js';
 export type { PopupPlacement } from './popup-position.js';
 export { bindAutoModal } from './auto-modal.js';

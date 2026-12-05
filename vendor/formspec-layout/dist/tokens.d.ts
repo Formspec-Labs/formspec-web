@@ -1,3 +1,6 @@
+type ThemeTokens = Readonly<Record<string, string | number>>;
+/** Merge a token tier and derive companions for a primary authored at that tier. */
+export declare function mergeThemeTokenTiers(base?: ThemeTokens, overrides?: ThemeTokens): Record<string, string | number>;
 /**
  * Resolve a `$token.xxx` reference against component and theme token maps.
  *
@@ -19,3 +22,11 @@ export declare function emitMergedThemeCssVars(target: HTMLElement, options: {
     themeTokens?: Record<string, string | number> | null;
     componentTokens?: Record<string, string | number> | null;
 }): void;
+/**
+ * Return only the missing brand companions for an opaque hex primary override.
+ * The foreground is for buttons filled with the light primary in either
+ * appearance. The dark primary is an ink/focus colour for all three dark backdrops.
+ * Unsupported CSS colours keep the existing fallback for that comparison.
+ */
+export declare function deriveSafePrimaryTokens(overrides: ThemeTokens, base?: ThemeTokens): Record<string, string>;
+export {};

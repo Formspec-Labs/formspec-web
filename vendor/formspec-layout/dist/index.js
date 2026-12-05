@@ -10,7 +10,7 @@
 // Theme cascade
 export { resolvePresentation, resolveWidget, setTailwindMerge, } from './theme-resolver.js';
 // Token resolution
-export { resolveToken, emitMergedThemeCssVars } from './tokens.js';
+export { resolveToken, emitMergedThemeCssVars, deriveSafePrimaryTokens } from './tokens.js';
 // Responsive breakpoint merging
 export { resolveResponsiveProps, extractBreakpointEntries, matchBreakpoint, } from './responsive.js';
 // Parameter interpolation (custom component expansion)
@@ -27,6 +27,9 @@ export { planComponentTree, planDefinitionFallback, planDefinitionLayout, planCo
 export { describeWizardStep, findAuthoredPageSection, hasWizardSections, placementCovers, placementKey, planExplicitPageRoot, resolvePageSequence, resolveSectionTitlePlan } from './page-sequence.js';
 export { planPageMode } from './plan-page-mode.js';
 export * from './form-progress.js';
+// Ledger primitives: Field Ruler states and shorthand amount entry
+export { FIELD_RULER_STATE_LABELS, FIELD_RULER_TICK_STATES, fieldRulerTicksFromProgress, summarizeFieldRuler, } from './field-ruler.js';
+export { formatLedgerNumber, ledgerFigure, parseShorthandNumber } from './shorthand-number.js';
 // Anchored overlays (Modal / Popover positioning)
 export { positionPopupNearTrigger, clearPopupFixedPosition, POPUP_EDGE_PADDING, POPUP_TRIGGER_GAP, MODAL_FIRST_FOCUSABLE_SELECTOR, } from './popup-position.js';
 export { bindAutoModal } from './auto-modal.js';

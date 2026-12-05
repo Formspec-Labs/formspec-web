@@ -1,4 +1,5 @@
 /** @filedesc Platform rendering defaults and theme builder that derives a ThemeDocument from the token registry. */
+import { mergeThemeTokenTiers } from './tokens.js';
 import tokenRegistry from './token-registry.json' with { type: 'json' };
 // ── Platform Defaults ──────────────────────────────────────────────
 /** Default presentation applied to all items before selector matching. */
@@ -96,9 +97,6 @@ export function mergePlatformAndTenantTheme(platformTheme, tenantTheme) {
     return {
         ...platformTheme,
         ...(tenantTheme ?? {}),
-        tokens: {
-            ...(platformTheme.tokens ?? {}),
-            ...(tenantTheme?.tokens ?? {}),
-        },
+        tokens: mergeThemeTokenTiers(platformTheme.tokens, tenantTheme?.tokens),
     };
 }
