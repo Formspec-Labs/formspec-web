@@ -254,3 +254,8 @@ export declare function wasmValidateExtensionUsage(items: unknown[], registryEnt
     code: 'UNRESOLVED_EXTENSION' | 'EXTENSION_RETIRED' | 'EXTENSION_DEPRECATED';
     message: string;
 }>;
+/** Compute dependency groups from recorded changeset entries (tools WASM). */
+export declare function wasmComputeDependencyGroups(entriesJson: string): Array<{
+    entries: number[];
+    reason: string;
+}>;

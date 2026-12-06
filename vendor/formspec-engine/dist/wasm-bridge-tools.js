@@ -281,3 +281,9 @@ export function wasmValidateExtensionUsage(items, registryEntries) {
     const resultJson = wasmTools().validateExtensionUsage(JSON.stringify(items), JSON.stringify(registryEntries));
     return JSON.parse(resultJson);
 }
+/** Compute dependency groups from recorded changeset entries (tools WASM). */
+export function wasmComputeDependencyGroups(entriesJson) {
+    assertWasmToolsReadySync();
+    const resultJson = wasmTools().computeDependencyGroups(entriesJson);
+    return JSON.parse(resultJson);
+}

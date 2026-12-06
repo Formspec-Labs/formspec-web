@@ -333,11 +333,6 @@ export declare function wasmExecuteMappingDocRuntime(doc: unknown, source: unkno
     rulesApplied: number;
     diagnostics: any[];
 };
-/** Compute dependency groups from recorded changeset entries (JSON round-trip to Rust). */
-export declare function wasmComputeDependencyGroups(entriesJson: string): Array<{
-    entries: number[];
-    reason: string;
-}>;
 /**
  * Parse exact JSON once and return an unforgeable token proving the text is
  * one complete JSON object so `selectResponses` can embed it without re-parsing.

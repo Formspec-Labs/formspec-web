@@ -103,14 +103,6 @@ export function checkFelExtensionName(name: string): void;
 export function coerceFieldValue(item_json: string, bind_json: string, definition_json: string, value_json: string): string;
 
 /**
- * Compute dependency groups from recorded changeset entries.
- *
- * Accepts a JSON array of `RecordedEntry` objects and returns a JSON array
- * of `DependencyGroup` objects.
- */
-export function computeDependencyGroups(entries_json: string): string;
-
-/**
  * Initialize one added repeat row in its Response context.
  */
 export function createRepeatRow(definition_json: string, data_json: string, group_path: string, context_json?: string | null, extensions?: FelExtensionHost | null): string;
@@ -289,7 +281,6 @@ export interface InitOutput {
     readonly canonicalizeResponseData: (a: number, b: number, c: number, d: number, e: number) => void;
     readonly checkFelExtensionName: (a: number, b: number, c: number) => void;
     readonly coerceFieldValue: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => void;
-    readonly computeDependencyGroups: (a: number, b: number, c: number) => void;
     readonly createRepeatRow: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => void;
     readonly createResponse: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => void;
     readonly evalFel: (a: number, b: number, c: number, d: number, e: number) => void;

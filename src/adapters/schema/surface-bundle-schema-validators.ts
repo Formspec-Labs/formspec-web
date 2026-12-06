@@ -1,9 +1,9 @@
-import Ajv2020, {
-  type AnySchemaObject,
-  type ErrorObject,
-  type ValidateFunction,
+import type Ajv2020 from 'ajv/dist/2020.js';
+import type {
+  AnySchemaObject,
+  ErrorObject,
+  ValidateFunction,
 } from 'ajv/dist/2020.js';
-import addFormats from 'ajv-formats';
 import type {
   AppGraphSchemaValidator,
   ModulePayloadSchemaResource,
@@ -14,8 +14,10 @@ import type {
   SurfaceBundleValidationConfig,
 } from '../../verifying-surface/admission.ts';
 import type { SupportedArtifactKind } from './canonical-schemas.ts';
+import type responseSchemaDocumentType from '../../../vendor/formspec-schemas/response.schema.json';
 
 type CanonicalSchema = AnySchemaObject & { readonly $id: string };
+type CanonicalResponseSchemaDocument = typeof responseSchemaDocumentType;
 
 export type SurfaceBundleSchemaValidators = NonNullable<
   SurfaceBundleValidationConfig['schemaValidators']
@@ -28,26 +30,52 @@ type CompiledArtifactValidators = Readonly<
   }>
 >;
 
-let compiledResponseValidator: ValidateFunction | undefined;
-let compiledSigningContentValidator: ValidateFunction | undefined;
+type StandaloneResponseValidators = Readonly<{
+  readonly validateResponse: ValidateFunction;
+  readonly validateSigningContent: ValidateFunction;
+}>;
 
 let pendingArtifactValidators: Promise<CompiledArtifactValidators> | undefined;
+let pendingResponseValidators: Promise<StandaloneResponseValidators> | undefined;
+let pendingDefinitionValidator: Promise<ValidateFunction> | undefined;
 let pendingModulePayloadResources: Promise<readonly ModulePayloadSchemaResource[]> | undefined;
+let pendingResponseSchemaDocument: Promise<Readonly<CanonicalResponseSchemaDocument>> | undefined;
 
 /** Locally qualified canonical references for the maintained module props compiler. */
 export function loadCanonicalModulePayloadSchemaResources(): Promise<readonly ModulePayloadSchemaResource[]> {
-  pendingModulePayloadResources ??= import('./canonical-schemas.ts').then(({ DEPENDENCY_SCHEMA_DOCUMENTS }) => {
-    const uri = 'https://formspec.org/schemas/common/1.0';
-    const matches = DEPENDENCY_SCHEMA_DOCUMENTS.filter(document => isSchemaObject(document) && document.$id === uri);
-    if (matches.length !== 1) throw new Error('Canonical common schema resource is unavailable or ambiguous');
-    const schema = structuredClone(canonicalSchema(matches[0]));
-    freezeSchemaSnapshot(schema);
-    return Object.freeze([Object.freeze({ uri, schema })]);
-  }).catch((error: unknown) => {
+  pendingModulePayloadResources ??= import('../../../vendor/formspec-schemas/common.schema.json').then(
+    ({ default: commonSchemaJson }) => {
+      const uri = 'https://formspec.org/schemas/common/1.0';
+      const raw = canonicalSchema(commonSchemaJson);
+      if (raw.$id !== uri) throw new Error('Canonical common schema resource is unavailable or ambiguous');
+      const schema = structuredClone(raw);
+      freezeSchemaSnapshot(schema);
+      return Object.freeze([Object.freeze({ uri, schema })]);
+    },
+  ).catch((error: unknown) => {
     pendingModulePayloadResources = undefined;
     throw error;
   });
   return pendingModulePayloadResources;
+}
+
+/** Lazily load a frozen snapshot of the vendored canonical Response JSON Schema document. */
+export function loadResponseSchemaDocument(): Promise<Readonly<CanonicalResponseSchemaDocument>> {
+  pendingResponseSchemaDocument ??= import('../../../vendor/formspec-schemas/response.schema.json').then(
+    ({ default: responseSchemaJson }) => {
+      const raw = canonicalSchema(responseSchemaJson);
+      if (raw.$id !== 'https://formspec.org/schemas/response/1.0') {
+        throw new Error('Canonical Response schema document is unavailable or unexpected');
+      }
+      const schema = structuredClone(responseSchemaJson);
+      freezeSchemaSnapshot(schema);
+      return schema;
+    },
+  ).catch((error: unknown) => {
+    pendingResponseSchemaDocument = undefined;
+    throw error;
+  });
+  return pendingResponseSchemaDocument;
 }
 
 // Only detached, locally loaded JSON schema documents reach this helper.
@@ -58,14 +86,16 @@ function freezeSchemaSnapshot(value: unknown): void {
 }
 
 /**
- * Load the canonical schemas and build the synchronous callback Surface bundle
- * admission requires.
+ * Load the pre-compiled canonical standalone validators and build the
+ * synchronous callback Surface bundle admission requires.
  *
- * The schemas themselves live behind an `import()` (see `canonical-schemas.ts`)
- * because admission is the only thing that reads them and admission already
- * awaits a network fetch. Every AppGraph artifact kind has an explicit inventory of vendored
- * canonical schema URIs; unknown kinds and unexpected schema ids fail closed, so no
- * document can fall through to an implicit or always-successful validator.
+ * The generated standalone validators live behind `import()` boundaries under
+ * `./generated/` so admission neither pulls the Ajv runtime compiler nor calls
+ * `new Function()` / `eval`, keeping strict CSP compatibility and keeping raw
+ * JSON schema payloads off the render and verification paths. Every AppGraph
+ * artifact kind has an explicit inventory of vendored canonical schema URIs;
+ * unknown kinds and unexpected schema ids fail closed, so no document can fall
+ * through to an implicit or always-successful validator.
  */
 export async function loadSurfaceBundleSchemaValidators(): Promise<SurfaceBundleSchemaValidators> {
   const validators = await getCompiledArtifactValidators();
@@ -109,19 +139,16 @@ export async function loadSurfaceBundleSchemaValidators(): Promise<SurfaceBundle
   return validate;
 }
 
-/** Validate a complete Response using the same maintained canonical schema compiler. */
+/** Validate a complete Response using the pre-compiled canonical standalone validator. */
 export async function validateCanonicalFormResponse(document: unknown): Promise<boolean> {
-  await getCompiledArtifactValidators();
-  if (!compiledResponseValidator) throw new Error('Canonical Response schema did not compile');
-  return compiledResponseValidator(document);
+  const { validateResponse } = await getStandaloneResponseValidators();
+  return Boolean(validateResponse(document));
 }
 
-/** Load the maintained common SigningContent schema as a synchronous host callback. */
+/** Load the pre-compiled common SigningContent standalone validator as a synchronous host callback. */
 export async function loadCanonicalSigningContentValidator(): Promise<(value: unknown) => boolean> {
-  await getCompiledArtifactValidators();
-  if (!compiledSigningContentValidator) throw new Error('Canonical SigningContent schema did not compile');
-  const validate = compiledSigningContentValidator;
-  return value => Boolean(validate(value));
+  const { validateSigningContent } = await getStandaloneResponseValidators();
+  return value => Boolean(validateSigningContent(value));
 }
 
 export type SurfaceDataSourcePayloadValidator = (
@@ -136,7 +163,7 @@ export type SurfaceDataSourcePayloadValidator = (
  * and caches a validator only after compilation succeeds.
  */
 export function createSurfaceDataSourcePayloadValidator(): SurfaceDataSourcePayloadValidator {
-  const ajv = createPayloadAjv();
+  let pendingAjv: Promise<Ajv2020> | undefined;
   const compiledSchemas = new WeakMap<object, ValidateFunction>();
 
   return ({ schema, value }) => {
@@ -144,7 +171,7 @@ export function createSurfaceDataSourcePayloadValidator(): SurfaceDataSourcePayl
       return payloadValidationFailure('The data source does not declare a valid payload schema.');
     }
 
-    // This exact maintained root schema is bundled locally; do not resolve URLs.
+    // This exact maintained root schema is pre-compiled standalone; do not resolve URLs.
     if (schema.$ref === 'https://formspec.org/schemas/response/1.0'
       && Object.keys(schema).length === 1) {
       return validateCanonicalFormResponse(value).then(valid => valid
@@ -157,28 +184,44 @@ export function createSurfaceDataSourcePayloadValidator(): SurfaceDataSourcePayl
         'The data source payload schema uses an unsupported remote reference.',
       );
     }
-    let validate = compiledSchemas.get(schema);
-    if (!validate) {
+
+    const cached = compiledSchemas.get(schema);
+    if (cached) {
+      return cached(value)
+        ? Object.freeze({ valid: true as const })
+        : payloadValidationFailure(
+          'The data source payload does not match its declared schema.',
+        );
+    }
+
+    return (async () => {
+      let validate: ValidateFunction;
       try {
-        if (!ajv.validateSchema(schema)) {
+        const snapshot = structuredClone(schema);
+        pendingAjv ??= createPayloadAjv().catch((error: unknown) => {
+          pendingAjv = undefined;
+          throw error;
+        });
+        const ajv = await pendingAjv;
+        if (!ajv.validateSchema(snapshot)) {
           return payloadValidationFailure(
             'The data source does not declare a valid payload schema.',
           );
         }
-        validate = ajv.compile(schema);
+        validate = ajv.compile(snapshot);
       } catch {
         return payloadValidationFailure(
           'The data source does not declare a supported payload schema.',
         );
       }
       compiledSchemas.set(schema, validate);
-    }
 
-    return validate(value)
-      ? Object.freeze({ valid: true as const })
-      : payloadValidationFailure(
-        'The data source payload does not match its declared schema.',
-      );
+      return validate(value)
+        ? Object.freeze({ valid: true as const })
+        : payloadValidationFailure(
+          'The data source payload does not match its declared schema.',
+        );
+    })();
   };
 }
 
@@ -196,13 +239,34 @@ export function createSigningDataSourcePayloadValidator(): DataSourcePayloadVali
     if (!isSchemaObject(schema) || containsUnsupportedSigningReference(schema)) {
       return payloadValidationFailure('The signing payload schema uses an unsupported reference or schema identity.');
     }
+
+    // Bare canonical root references use pre-compiled standalone validators (no Ajv compiler or raw schemas).
+    if (typeof schema.$ref === 'string' && Object.keys(schema).length === 1) {
+      const ref = schema.$ref;
+      if (ref === 'https://formspec.org/schemas/response/1.0') {
+        const valid = await validateCanonicalFormResponse(value);
+        return valid ? Object.freeze({ valid: true as const })
+          : payloadValidationFailure('The data source payload does not match its declared schema.');
+      }
+      if (ref === 'https://formspec.org/schemas/common/1.0#/$defs/SigningContent') {
+        const validateContent = await loadCanonicalSigningContentValidator();
+        return validateContent(value) ? Object.freeze({ valid: true as const })
+          : payloadValidationFailure('The data source payload does not match its declared schema.');
+      }
+      if (ref === 'https://formspec.org/schemas/definition/1.0') {
+        const validateDefinition = await getStandaloneDefinitionValidator();
+        return validateDefinition(value) ? Object.freeze({ valid: true as const })
+          : payloadValidationFailure('The data source payload does not match its declared schema.');
+      }
+    }
+
     try {
       // Capture before awaiting the compiler; later caller mutations cannot change this admission.
       const snapshot = structuredClone(schema);
       const fingerprint = JSON.stringify(snapshot);
       let compiled = compiledSchemas.get(schema);
       if (!compiled || compiled.fingerprint !== fingerprint) {
-        pendingAjv ??= loadCanonicalSchemaAjv().then(({ ajv }) => ajv).catch((error: unknown) => {
+        pendingAjv ??= loadSigningSchemaAjv().catch((error: unknown) => {
           pendingAjv = undefined;
           throw error;
         });
@@ -239,56 +303,137 @@ function containsUnsupportedSigningReference(schema: object): boolean {
   return false;
 }
 
+function getStandaloneResponseValidators(): Promise<StandaloneResponseValidators> {
+  pendingResponseValidators ??= import('./generated/canonical-response-validators.mjs').then(
+    ({ validateResponse, validateSigningContent }) => Object.freeze({
+      validateResponse,
+      validateSigningContent,
+    }),
+  ).catch((error: unknown) => {
+    pendingResponseValidators = undefined;
+    throw error;
+  });
+  return pendingResponseValidators;
+}
+
+function getStandaloneDefinitionValidator(): Promise<ValidateFunction> {
+  pendingDefinitionValidator ??= import('./generated/canonical-bundle-core-validators.mjs').then(
+    ({ validateDefinition }) => validateDefinition,
+  ).catch((error: unknown) => {
+    pendingDefinitionValidator = undefined;
+    throw error;
+  });
+  return pendingDefinitionValidator;
+}
+
 function getCompiledArtifactValidators(): Promise<CompiledArtifactValidators> {
-  // A failed load or compile must not poison every later admission, so the
-  // memo only survives success.
-  pendingArtifactValidators ??= compileArtifactValidators().catch((error: unknown) => {
+  // A failed load must not poison every later admission, so the memo only
+  // survives success.
+  pendingArtifactValidators ??= loadPreCompiledArtifactValidators().catch((error: unknown) => {
     pendingArtifactValidators = undefined;
     throw error;
   });
   return pendingArtifactValidators;
 }
 
-async function compileArtifactValidators(): Promise<CompiledArtifactValidators> {
-  const { ajv, artifactSchemas, identities } = await loadCanonicalSchemaAjv();
+async function loadPreCompiledArtifactValidators(): Promise<CompiledArtifactValidators> {
+  const [core, ui, meta] = await Promise.all([
+    import('./generated/canonical-bundle-core-validators.mjs'),
+    import('./generated/canonical-bundle-ui-validators.mjs'),
+    import('./generated/canonical-bundle-meta-validators.mjs'),
+  ]);
 
-  const entries = artifactSchemas.map(([artifactKind, schemas]) => {
-    const validators = schemas.map(schema => {
-      const validate = ajv.getSchema(schema.$id);
-      if (!validate) throw new Error(`Canonical schema '${schema.$id}' did not compile.`);
-      return [schema.$id, validate] as const;
-    });
-    const identity = identities[artifactKind as keyof typeof identities];
-    return [artifactKind, Object.freeze({ schemas: Object.freeze(Object.fromEntries(validators)),
-      ...(identity ? { identity } : {}) })] as const;
+  return Object.freeze({
+    appManifest: Object.freeze({
+      schemas: Object.freeze({ [ui.APP_MANIFEST_SCHEMA_ID]: ui.validateAppManifest }),
+    }),
+    definition: Object.freeze({
+      schemas: Object.freeze({ [core.DEFINITION_SCHEMA_ID]: core.validateDefinition }),
+    }),
+    experience: Object.freeze({
+      schemas: Object.freeze({ [ui.EXPERIENCE_SCHEMA_ID]: ui.validateExperience }),
+    }),
+    responseActions: Object.freeze({
+      schemas: Object.freeze({ [ui.RESPONSE_ACTIONS_SCHEMA_ID]: ui.validateResponseActions }),
+    }),
+    component: Object.freeze({
+      schemas: Object.freeze({ [ui.COMPONENT_SCHEMA_ID]: ui.validateComponent }),
+    }),
+    theme: Object.freeze({
+      schemas: Object.freeze({ [ui.THEME_SCHEMA_ID]: ui.validateTheme }),
+    }),
+    references: Object.freeze({
+      schemas: Object.freeze({ [meta.REFERENCES_SCHEMA_ID]: meta.validateReferences }),
+    }),
+    ontology: Object.freeze({
+      schemas: Object.freeze({ [meta.ONTOLOGY_SCHEMA_ID]: meta.validateOntology }),
+    }),
+    registry: Object.freeze({
+      schemas: Object.freeze({ [meta.REGISTRY_SCHEMA_ID]: meta.validateRegistry }),
+    }),
+    surface: Object.freeze({
+      schemas: Object.freeze({ [core.SURFACE_SCHEMA_ID]: core.validateSurface }),
+      identity: Object.freeze({
+        versionField: '$formspecSurface',
+        versions: Object.freeze({
+          '0.2': core.SURFACE_SCHEMA_ID,
+          '0.3': core.SURFACE_SCHEMA_ID,
+          '0.4': core.SURFACE_SCHEMA_ID,
+        }),
+      }),
+    }),
+    screener: Object.freeze({
+      schemas: Object.freeze({ [core.SCREENER_SCHEMA_ID]: core.validateScreener }),
+    }),
+    dataSources: Object.freeze({
+      schemas: Object.freeze({ [meta.DATA_SOURCES_SCHEMA_ID]: meta.validateDataSources }),
+    }),
+    locale: Object.freeze({
+      schemas: Object.freeze({
+        [meta.LOCALE_20_SCHEMA_ID]: meta.validateLocale20,
+        [meta.LOCALE_21_SCHEMA_ID]: meta.validateLocale21,
+      }),
+      identity: Object.freeze({
+        versionField: '$formspecLocale',
+        versions: Object.freeze({
+          '2.0': meta.LOCALE_20_SCHEMA_ID,
+          '2.1': meta.LOCALE_21_SCHEMA_ID,
+        }),
+      }),
+    }),
+    mapping: Object.freeze({
+      schemas: Object.freeze({ [meta.MAPPING_SCHEMA_ID]: meta.validateMapping }),
+    }),
   });
-  compiledResponseValidator = ajv.getSchema('https://formspec.org/schemas/response/1.0');
-  compiledSigningContentValidator = ajv.getSchema('https://formspec.org/schemas/common/1.0#/$defs/SigningContent');
-  return Object.freeze(Object.fromEntries(entries)) as unknown as CompiledArtifactValidators;
 }
 
-async function loadCanonicalSchemaAjv() {
-  const { ARTIFACT_SCHEMA_DOCUMENTS, ARTIFACT_SCHEMA_IDENTITIES, DEPENDENCY_SCHEMA_DOCUMENTS, RESPONSE_SCHEMA_DOCUMENT } = await import(
-    './canonical-schemas.ts'
-  );
+/**
+ * Isolated Ajv compiler for composite/sibling signing payload schemas.
+ * Loads only the exact 6-schema closure required by SIGNING_PAYLOAD_REFERENCES
+ * rather than pulling canonical-schemas.ts.
+ */
+async function loadSigningSchemaAjv(): Promise<Ajv2020> {
+  const [
+    { default: Ajv2020Ctor },
+    { default: addFormats },
+    { default: commonSchemaJson },
+    { default: issuerSchemaJson },
+    { default: validationResultSchemaJson },
+    { default: verificationReceiptSchemaJson },
+    { default: definitionSchemaJson },
+    { default: responseSchemaJson },
+  ] = await Promise.all([
+    import('ajv/dist/2020.js'),
+    import('ajv-formats'),
+    import('../../../vendor/formspec-schemas/common.schema.json'),
+    import('../../../vendor/formspec-schemas/issuer.schema.json'),
+    import('../../../vendor/formspec-schemas/validation-result.schema.json'),
+    import('../../../vendor/formspec-schemas/verification-receipt.schema.json'),
+    import('../../../vendor/formspec-schemas/definition.schema.json'),
+    import('../../../vendor/formspec-schemas/response.schema.json'),
+  ]);
 
-  const ajv = createCanonicalAjv();
-  for (const document of DEPENDENCY_SCHEMA_DOCUMENTS) {
-    ajv.addSchema(canonicalSchema(document));
-  }
-  const artifactSchemas = Object.entries(ARTIFACT_SCHEMA_DOCUMENTS)
-    .map(([artifactKind, documents]) => [artifactKind, documents.map(canonicalSchema)] as const);
-  for (const [, schemas] of artifactSchemas) {
-    for (const schema of schemas) ajv.addSchema(schema);
-  }
-
-  // Response is currently a dependency; retain explicit registration if that inventory changes.
-  if (!ajv.getSchema(canonicalSchema(RESPONSE_SCHEMA_DOCUMENT).$id)) ajv.addSchema(canonicalSchema(RESPONSE_SCHEMA_DOCUMENT));
-  return { ajv, artifactSchemas, identities: ARTIFACT_SCHEMA_IDENTITIES };
-}
-
-function createCanonicalAjv(): Ajv2020 {
-  const ajv = new Ajv2020({
+  const ajv = new Ajv2020Ctor({
     allErrors: true,
     coerceTypes: false,
     removeAdditional: false,
@@ -299,11 +444,26 @@ function createCanonicalAjv(): Ajv2020 {
   addFormats(ajv);
   // Canonical Formspec schemas use this documentation-only annotation.
   ajv.addKeyword({ keyword: 'x-lm' });
+
+  for (const document of [
+    commonSchemaJson,
+    issuerSchemaJson,
+    validationResultSchemaJson,
+    verificationReceiptSchemaJson,
+    definitionSchemaJson,
+    responseSchemaJson,
+  ]) {
+    ajv.addSchema(canonicalSchema(document));
+  }
   return ajv;
 }
 
-function createPayloadAjv(): Ajv2020 {
-  const ajv = new Ajv2020({
+async function createPayloadAjv(): Promise<Ajv2020> {
+  const [{ default: Ajv2020Ctor }, { default: addFormats }] = await Promise.all([
+    import('ajv/dist/2020.js'),
+    import('ajv-formats'),
+  ]);
+  const ajv = new Ajv2020Ctor({
     addUsedSchema: false,
     allErrors: false,
     coerceTypes: false,

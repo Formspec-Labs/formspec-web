@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   SurfaceApp,
   type SurfaceAppProps,
-} from '@formspec-org/surface-react';
+} from '@formspec-org/surface-react/core';
 import '@formspec-org/surface-react/formspec-surface.css';
 import type { AppGraphReportProducerResult } from '@formspec-org/app-graph';
 import type { Composition } from '../composition/types.ts';

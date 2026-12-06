@@ -1,6 +1,6 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useSyncExternalStore } from 'react';
 import canonicalize from 'canonicalize';
-import { SurfaceApp, useSurfaceApp, deriveSurfaceRuntimeGeneration, renderDefaultDefinitionForm, type SurfaceAppProps, type SurfaceRouteTitleResolver } from '@formspec-org/surface-react';
+import { SurfaceApp, useSurfaceApp, deriveSurfaceRuntimeGeneration, renderDefaultDefinitionForm, type SurfaceAppProps, type SurfaceRouteTitleResolver } from '@formspec-org/surface-react/core';
 import '@formspec-org/surface-react/formspec-surface.css';
 import { targetDefinitionMatches, type ComponentDocument, type LocaleDocument } from '@formspec-org/types';
 import type { ComponentRouteResolver } from '@formspec-org/app-graph';

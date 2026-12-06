@@ -128,6 +128,10 @@ export function collectFelRewriteTargets(expression: string): string;
  *
  * Accepts a JSON array of `RecordedEntry` objects and returns a JSON array
  * of `DependencyGroup` objects.
+ *
+ * # Errors
+ *
+ * Returns a `JsError` if `entries_json` is invalid JSON or serialization fails.
  */
 export function computeDependencyGroups(entries_json: string): string;
 

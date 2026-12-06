@@ -51,8 +51,7 @@
   "dependencies": {
     "@noble/hashes": "2.4.0",
     "canonicalize": "^3.0.0",
-    "marked": "^15.0.7",
-    "sanitize-html": "^2.14.0"
+    "marked": "^15.0.7"
   },
   "description": "React hooks and auto-renderer for Formspec — use any component library with FormEngine",
   "sideEffects": false

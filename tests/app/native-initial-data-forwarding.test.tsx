@@ -1,11 +1,11 @@
-import type * as SurfaceReact from '@formspec-org/surface-react';
+import type * as SurfaceReactCore from '@formspec-org/surface-react/core';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { NativePackageRespondentHostProps } from '../../src/app/NativePackageRespondentHost.tsx';
 import { NativePackageRespondentHost } from '../../src/app/NativePackageRespondentHost.tsx';
 const test = vi.hoisted(() => ({ slot: undefined as unknown, received: undefined as unknown }));
-vi.mock('@formspec-org/surface-react', async importOriginal => {
-  const actual = await importOriginal<typeof SurfaceReact>();
+vi.mock('@formspec-org/surface-react/core', async importOriginal => {
+  const actual = await importOriginal<typeof SurfaceReactCore>();
   return { ...actual, useSurfaceApp: () => ({ app: {} }), deriveSurfaceRuntimeGeneration: () => 'visit',
     SurfaceApp: ({ renderDefinitionForm }: { renderDefinitionForm: (slot: unknown) => unknown }) => renderDefinitionForm(test.slot) };
 });

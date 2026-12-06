@@ -2,7 +2,12 @@ import { describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
-import { loadCanonicalModulePayloadSchemaResources } from 'formspec-web/adapters/schema';
+import Ajv2020 from 'ajv/dist/2020.js';
+import addFormats from 'ajv-formats';
+import {
+  loadCanonicalModulePayloadSchemaResources,
+  loadResponseSchemaDocument,
+} from 'formspec-web/adapters/schema';
 import { sampleFormResponse } from '../../../src/adapter-conformance/fixtures.ts';
 import { SURFACE_LOCALE_KEY_PREFIX, SURFACE_STRING_KEYS } from '@formspec-org/surface';
 import type {
@@ -18,6 +23,7 @@ import {
   createSigningDataSourcePayloadValidator,
   loadSurfaceBundleSchemaValidators,
   loadCanonicalSigningContentValidator,
+  validateCanonicalFormResponse,
 } from '../../../src/adapters/schema/index.ts';
 
 const DEFINITION_URL = 'https://example.gov/forms/intake';
@@ -63,6 +69,15 @@ describe('public canonical module payload resources', () => {
     const callerCopy = structuredClone(resources);
     Reflect.set(callerCopy[0], 'schema', { $id: 'https://invalid.example', type: 'null' });
     expect(JSON.stringify(await loadCanonicalModulePayloadSchemaResources())).toBe(before);
+  });
+
+  it('lazily loads a deeply frozen detached Response schema document through the public adapter entry', async () => {
+    const bytes = readFileSync(resolve(process.cwd(), 'vendor/formspec-schemas/response.schema.json'));
+    const schema = await loadResponseSchemaDocument();
+    expect(schema).toEqual(JSON.parse(bytes.toString()));
+    expect(Object.isFrozen(schema)).toBe(true);
+    expect(Object.isFrozen(schema.properties)).toBe(true);
+    expect(Reflect.set(schema as Record<string, unknown>, '$id', 'https://invalid.example')).toBe(false);
   });
 });
 const signingContent = {
@@ -707,6 +722,121 @@ describe('opt-in signing data source canonical reference profile', () => {
     delete schema.$ref;
     schema.$id = RESPONSE_REF;
     expect(await validate(payloadRequest(schema, {}))).toMatchObject({ valid: false });
+  });
+});
+
+describe('pre-compiled standalone canonical validator parity and strict CSP compatibility', () => {
+  it('matches runtime Ajv2020 compiled from unstripped canonical schemas across every artifact kind, Response, and SigningContent', async () => {
+    const {
+      ARTIFACT_SCHEMA_DOCUMENTS,
+      DEPENDENCY_SCHEMA_DOCUMENTS,
+      RESPONSE_SCHEMA_DOCUMENT,
+    } = await import('../../../src/adapters/schema/canonical-schemas.ts');
+
+    const referenceAjv = new Ajv2020({
+      allErrors: true,
+      coerceTypes: false,
+      removeAdditional: false,
+      strict: false,
+      useDefaults: false,
+      validateFormats: true,
+    });
+    addFormats(referenceAjv);
+    referenceAjv.addKeyword({ keyword: 'x-lm' });
+    for (const doc of DEPENDENCY_SCHEMA_DOCUMENTS) referenceAjv.addSchema(doc as object);
+    for (const docs of Object.values(ARTIFACT_SCHEMA_DOCUMENTS)) {
+      for (const doc of docs) referenceAjv.addSchema(doc as object);
+    }
+    if (!referenceAjv.getSchema(RESPONSE_SCHEMA_DOCUMENT.$id)) {
+      referenceAjv.addSchema(RESPONSE_SCHEMA_DOCUMENT);
+    }
+
+    const standalone = await schemaValidator();
+    for (const fixture of validArtifacts) {
+      const refValidate = referenceAjv.getSchema(fixture.schemaId);
+      expect(refValidate, fixture.schemaId).toBeDefined();
+
+      // Valid document parity
+      const standaloneValid = validateArtifact(standalone, fixture);
+      expect(standaloneValid.ok, `valid:${fixture.artifactKind}`).toBe(Boolean(refValidate!(fixture.document)));
+
+      // Invalid document parity (error codes, instancePaths, keywords, messages, params)
+      const standaloneInvalid = validateArtifact(standalone, { ...fixture, document: {} });
+      const refInvalidOk = Boolean(refValidate!({}));
+      expect(standaloneInvalid.ok, `invalid:${fixture.artifactKind}`).toBe(refInvalidOk);
+      const expectedIssues = (refValidate!.errors ?? []).map((error) => ({
+        code: 'SURFACE-BUNDLE-SCHEMA-INVALID',
+        path: error.instancePath,
+        keyword: error.keyword,
+        message: error.message ?? 'The document does not match its canonical schema.',
+        details: { ...error.params },
+      }));
+      expect(standaloneInvalid.issues, `issues:${fixture.artifactKind}`).toEqual(expectedIssues);
+    }
+
+    const refResponse = referenceAjv.getSchema(RESPONSE_REF)!;
+    expect(await validateCanonicalFormResponse(sampleFormResponse)).toBe(Boolean(refResponse(sampleFormResponse)));
+    expect(await validateCanonicalFormResponse({ ...sampleFormResponse, data: null }))
+      .toBe(Boolean(refResponse({ ...sampleFormResponse, data: null })));
+
+    const refSigningContent = referenceAjv.getSchema(CONTENT_REF)!;
+    const standaloneSigningContent = await loadCanonicalSigningContentValidator();
+    expect(standaloneSigningContent(signingContent)).toBe(Boolean(refSigningContent(signingContent)));
+    expect(standaloneSigningContent({ ...signingContent, declaration: '' }))
+      .toBe(Boolean(refSigningContent({ ...signingContent, declaration: '' })));
+  });
+
+  it('runs canonical bundle, Response, and SigningContent validation when Function and eval throw (strict CSP without unsafe-eval)', async () => {
+    // Load the adapter module fresh before locking down Function/eval so module evaluation
+    // does not depend on Vitest internals, while ALL lazy validator imports and executions
+    // happen strictly under blocked Function and eval.
+    vi.resetModules();
+    const freshAdapter = await import('../../../src/adapters/schema/index.ts');
+
+    const cspBlocked = function cspBlocked() {
+      throw new EvalError('CSP blocked unsafe-eval');
+    };
+    const originalFunction = globalThis.Function;
+    const originalEval = globalThis.eval;
+    vi.stubGlobal('Function', cspBlocked);
+    vi.stubGlobal('eval', cspBlocked);
+    try {
+      // Positive control: runtime Ajv2020 compilation MUST fail under blocked Function.
+      expect(() => new Ajv2020({ logger: false }).compile({ type: 'string' })).toThrow('CSP blocked unsafe-eval');
+
+      // 1. Surface bundle schema validators (all 14 artifact kinds, valid + invalid)
+      const bundleValidator = await freshAdapter.loadSurfaceBundleSchemaValidators();
+      if (typeof bundleValidator !== 'function') {
+        throw new Error('Expected synchronous bundle validator function');
+      }
+      for (const fixture of validArtifacts) {
+        expect(validateArtifact(bundleValidator, fixture).ok, `csp-valid:${fixture.artifactKind}`).toBe(true);
+        expect(validateArtifact(bundleValidator, { ...fixture, document: {} }).ok, `csp-invalid:${fixture.artifactKind}`).toBe(false);
+      }
+
+      // 2. Canonical Response validation (valid + invalid)
+      expect(await freshAdapter.validateCanonicalFormResponse(sampleFormResponse)).toBe(true);
+      expect(await freshAdapter.validateCanonicalFormResponse({ ...sampleFormResponse, authored: 'not-a-date' })).toBe(false);
+
+      // 3. Canonical SigningContent validation (valid + invalid)
+      const signingContentValidator = await freshAdapter.loadCanonicalSigningContentValidator();
+      expect(signingContentValidator(signingContent)).toBe(true);
+      expect(signingContentValidator({ ...signingContent, unexpected: true })).toBe(false);
+
+      // 4. Data source payload fast-paths for bare canonical references
+      const surfacePayloadValidator = freshAdapter.createSurfaceDataSourcePayloadValidator();
+      expect(await surfacePayloadValidator(payloadRequest({ $ref: RESPONSE_REF }, sampleFormResponse))).toEqual({ valid: true });
+
+      const signingPayloadValidator = freshAdapter.createSigningDataSourcePayloadValidator();
+      const definitionDoc = validArtifacts.find(artifact => artifact.artifactKind === 'definition')!.document;
+      expect(await signingPayloadValidator(payloadRequest({ $ref: 'https://formspec.org/schemas/definition/1.0' }, definitionDoc))).toEqual({ valid: true });
+      expect(await signingPayloadValidator(payloadRequest({ $ref: RESPONSE_REF }, sampleFormResponse))).toEqual({ valid: true });
+      expect(await signingPayloadValidator(payloadRequest({ $ref: CONTENT_REF }, signingContent))).toEqual({ valid: true });
+    } finally {
+      vi.stubGlobal('Function', originalFunction);
+      vi.stubGlobal('eval', originalEval);
+      vi.unstubAllGlobals();
+    }
   });
 });
 

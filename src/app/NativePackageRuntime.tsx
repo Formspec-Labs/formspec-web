@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { TASK_COMPLETION_OUTCOME_UNKNOWN_MESSAGE } from '../ports/response-completion.ts';
-import { useBrowserLocation } from '@formspec-org/surface-react';
+import { useBrowserLocation } from '@formspec-org/surface-react/core';
 import { createScreenerLocaleResolver } from '@formspec-org/engine/render';
 import { UI_STRINGS } from '@formspec-org/layout';
 import { targetDefinitionMatches } from '@formspec-org/types';

@@ -4,8 +4,8 @@ export {
   loadSurfaceBundleSchemaValidators,
   loadCanonicalModulePayloadSchemaResources,
   loadCanonicalSigningContentValidator,
+  loadResponseSchemaDocument,
   validateCanonicalFormResponse,
   type SurfaceBundleSchemaValidators,
   type SurfaceDataSourcePayloadValidator,
 } from './surface-bundle-schema-validators.ts';
-export { RESPONSE_SCHEMA_DOCUMENT } from './canonical-schemas.ts';

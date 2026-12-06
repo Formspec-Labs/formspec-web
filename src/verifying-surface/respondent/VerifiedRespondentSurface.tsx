@@ -17,7 +17,7 @@ import {
 import {
   useBrowserLocation,
   type SurfaceDefinitionFormRenderInput,
-} from '@formspec-org/surface-react';
+} from '@formspec-org/surface-react/core';
 import type { FormspecWebConfig, RespondentSurfaceBundleConfig } from '../../config/types.ts';
 import type { Composition } from '../../composition/types.ts';
 import { createDefaultComposition } from '../../composition/default.ts';
