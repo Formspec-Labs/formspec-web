@@ -1,5 +1,5 @@
 /** @filedesc Serialize checkpoints and fence filing actions against one editable form revision. */
-import { type ActionRefFinding, type IFormEngine, type ResponseAction, type ResponseActionAsyncInvocationPorts, type ResponseActionEffectDispatchContext, type ResponseActionInvocationPorts, type ResponseActionInvocationResult } from '@formspec-org/engine';
+import { type ActionRefFinding, type IFormEngine, type ResponseAction, type ResponseActionAsyncInvocationPorts, type ResponseActionEffectDispatchContext, type ResponseActionInvocationPorts, type ResponseActionInvocationResult } from '@formspec-org/engine/render';
 import { type PageSequenceEntry } from '@formspec-org/layout';
 import { type DraftFencedAction, type DraftKey, type DraftPort, type DraftRecord } from '@formspec-org/surface';
 export type { DraftFencedAction } from '@formspec-org/surface';

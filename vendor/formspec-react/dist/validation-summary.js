@@ -3,7 +3,7 @@ import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-run
 /** @filedesc ValidationSummary — the shared summary rows, each a link to its field, in the default look. */
 import { useRef, useEffect, useMemo, useContext } from 'react';
 import { computed } from '@preact/signals-core';
-import { dedupeSeverityPrefix, readValidationSummaryRows, } from '@formspec-org/layout';
+import { collectStaticItemLabels, dedupeSeverityPrefix, formatContextualFindingLabel, placementKey, readValidationSummaryRows, } from '@formspec-org/layout';
 import { useFormspecContext } from './context';
 import { useChromeText } from './use-chrome-text';
 import { useHeadingLevel } from './heading-level';
@@ -70,6 +70,10 @@ export function ValidationSummary({ comp, results: resultsProp, source: sourcePr
                 explainedIdentities.add(`${res.severity}|${res.path}|${(own ? res.message : engine.resolveValidationMessage(res)) ?? ''}`);
             }
         }
+        const staticItemLabels = collectStaticItemLabels(engine.getDefinition?.()?.items);
+        const resolveGroupLabel = (targetPath) => engine.getItemLabelSignal?.(targetPath)?.value
+            ?? engine.getItemLabelSignal?.(placementKey(targetPath))?.value
+            ?? staticItemLabels.get(placementKey(targetPath));
         const readerSource = {
             submitted: own ?? submitted?.validationReport?.results ?? (submitted ? [] : null),
             touched: comp ? touched : true,
@@ -77,7 +81,15 @@ export function ValidationSummary({ comp, results: resultsProp, source: sourcePr
             message: (result) => (own ? result.message : engine.resolveValidationMessage(result)) ?? '',
             field: (path) => {
                 const vm = engine.getFieldVM(path);
-                return vm ? { label: vm.label.value, controlId: vm.id || null } : null;
+                const label = formatContextualFindingLabel({
+                    path,
+                    leafLabel: vm?.label.value ?? null,
+                    groupLabel: resolveGroupLabel,
+                    chrome,
+                });
+                if (vm)
+                    return { label: label ?? vm.label.value, controlId: vm.id || null };
+                return label ? { label, controlId: null } : null;
             },
             chrome,
         };

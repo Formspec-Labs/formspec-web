@@ -6,7 +6,7 @@ import {
 import {
   LocaleStore,
   preactReactiveRuntime,
-} from '@formspec-org/engine';
+} from '@formspec-org/engine/render';
 import type {
   AppGraphContext,
   AppGraphCrossArtifactValidator,

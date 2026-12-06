@@ -1,7 +1,8 @@
 /** @filedesc Path helpers and runtime-WASM FEL surface (`wasm-bridge-runtime` only; ADR 0050). */
 import type { FELAnalysis } from '../interfaces.js';
 export type { FELAnalysis } from '../interfaces.js';
-import { wasmComputeDependencyGroups, wasmEvalFelWithTrace, wasmEvalFelWithContextTrace, wasmEvaluateDefinition, wasmEvaluateFiled, wasmGetFelDependencies, wasmIsValidFelIdentifier, wasmItemAtPath, wasmNormalizeIndexedPath, wasmSanitizeFelIdentifier } from '../wasm-bridge-runtime.js';
+import { wasmComputeDependencyGroups, wasmEvalFelWithTrace, wasmEvalFelWithContextTrace, wasmEvaluateDefinition, wasmEvaluateFiled, wasmGetFelDependencies, wasmIsValidFelIdentifier, wasmItemAtPath, wasmNormalizeIndexedPath, wasmResolveVocabulary, wasmSanitizeFelIdentifier } from '../wasm-bridge-runtime.js';
+export type { ResolvedVocabulary, VocabularyFilter } from '../interfaces.js';
 export type { FELDependencies, FelTraceStep, FelTraceResult } from '../wasm-bridge-runtime.js';
 import { lineColumnAtCharOffset, normalizeFelAnalysisError, type WasmFelAnalysisErrorWire } from './normalize-fel-analysis-error.js';
 export { lineColumnAtCharOffset, normalizeFelAnalysisError, type WasmFelAnalysisErrorWire };
@@ -42,3 +43,5 @@ export declare const isValidFELIdentifier: typeof wasmIsValidFelIdentifier;
 export declare const sanitizeFELIdentifier: typeof wasmSanitizeFelIdentifier;
 /** Compute dependency groups from recorded changeset entries (delegates to Rust/WASM). */
 export declare const computeDependencyGroups: typeof wasmComputeDependencyGroups;
+/** Resolve a terminology binding across loaded Registry documents using runtime WASM. */
+export declare const resolveVocabulary: typeof wasmResolveVocabulary;

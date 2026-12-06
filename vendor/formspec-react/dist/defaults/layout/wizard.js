@@ -7,7 +7,7 @@ import { useFormspecContext } from '../../context';
 import { useChromeText } from '../../use-chrome-text';
 import { focusFieldIn, focusFirstInvalidField } from '../../use-focus-field';
 import { plannedTitle } from '../../use-localized-node';
-import { invokeResponseAction, preactReactiveRuntime } from '@formspec-org/engine';
+import { invokeResponseAction, preactReactiveRuntime } from '@formspec-org/engine/render';
 import { projectionMetadataAttrs } from '../../projection-metadata.js';
 import { routeLandmarkAttrs } from '../../route-landmark.js';
 import { WarningExplanations } from '../../warning-explanations';

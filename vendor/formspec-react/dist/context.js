@@ -5,7 +5,7 @@ import { createContext, useContext, useMemo, useEffect, useRef, useCallback, use
 import { signal } from '@preact/signals-core';
 import { ActionFeedbackProvider, useActionFeedbackStore } from './action-feedback.js';
 import { generationNeedAnchors } from './projection-metadata.js';
-import { autoPlacedDefinitionActions, createFormEngine, findResponseActionByIntent, invokeResponseActionAsync, isValidDefinitionResponseActionsDocument, missingSubmitActionFinding, resolveResponseAction, createResponseActionAutosaveController, } from '@formspec-org/engine';
+import { autoPlacedDefinitionActions, createFormEngine, findResponseActionByIntent, invokeResponseActionAsync, isValidDefinitionResponseActionsDocument, missingSubmitActionFinding, resolveResponseAction, createResponseActionAutosaveController, } from '@formspec-org/engine/render';
 import { buildPlatformTheme, mergePlatformAndTenantTheme, extractBreakpointEntries, matchBreakpoint, planDefinitionLayout, mergeFormPresentationForPlanning, admitFieldHelpUri, } from '@formspec-org/layout';
 import { useSignal } from './use-signal';
 import { chromeText } from './use-chrome-text';

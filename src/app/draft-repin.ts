@@ -1,9 +1,8 @@
 import {
   createMappingEngine,
   initFormspecEngine,
-  initFormspecEngineTools,
   type MappingDiagnostic,
-} from '@formspec-org/engine';
+} from '@formspec-org/engine/render';
 import type {
   DraftKey,
   DraftRecord,
@@ -203,6 +202,7 @@ export async function evaluatePrefillMappingCandidates(input: {
 }): Promise<PrefillMappingEvaluationResult> {
   await initFormspecEngine();
   if (input.mappingDocument.sourceSchema !== undefined) {
+    const { initFormspecEngineTools } = await import('@formspec-org/engine/init-formspec-engine');
     await initFormspecEngineTools();
   }
   return deriveRefillCandidatesFromMapping(input);

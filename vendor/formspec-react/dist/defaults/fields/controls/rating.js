@@ -1,7 +1,7 @@
 /** @filedesc Rating stars/hearts with keyboard and half-step support. */
 'use client';
 import { jsx as _jsx } from "react/jsx-runtime";
-import { jsonValueText } from '@formspec-org/engine';
+import { jsonValueText } from '@formspec-org/engine/render';
 const RATING_ICON_MAP = {
     star: ['\u2605', '\u2606'],
     heart: ['\u2665', '\u2661'],

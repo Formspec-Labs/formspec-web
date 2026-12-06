@@ -223,6 +223,11 @@ export function interpolateTemplate(template: string, evaluate: Function): strin
  */
 export function isValidFelIdentifier(s: string): boolean;
 
+/**
+ * Check whether a Response's authored timestamp identifies an instant.
+ */
+export function isValidResponseAuthored(authored: string): boolean;
+
 export function itemAtPath(items_json: string, path: string): string;
 
 export function itemLocationAtPath(items_json: string, path: string): string;
@@ -235,9 +240,30 @@ export function normalizeIndexedPath(path: string): string;
 export function resolveOptionSetsOnDefinition(definition_json: string): string;
 
 /**
+ * Resolve a terminology binding across loaded Registry documents with optional Ontology overrides.
+ *
+ * # Errors
+ *
+ * Returns a `JsError` when `registries_json` or `filter_json` is malformed or the vocabulary
+ * system cannot be resolved.
+ */
+export function resolveVocabulary(registries_json: string, system: string, version?: string | null, filter_json?: string | null): string;
+
+/**
  * Sanitize a string into a valid FEL identifier.
  */
 export function sanitizeFelIdentifier(s: string): string;
+
+/**
+ * Select an authorized Response read and return its exact JSON value and evidence.
+ *
+ * # Errors
+ *
+ * Records require a store-owned `kind` of `open-draft` or `filing`.
+ * Returns an error for invalid input JSON, including an omitted `upstreamSubject`.
+ * Supply JSON null when the upstream Definition declares no subject.
+ */
+export function selectResponsesJson(records_json: string, selection_json: string, context_json: string): string;
 
 /**
  * Derive the canonical id of a typed Response subject.
@@ -285,11 +311,14 @@ export interface InitOutput {
     readonly interpolateFelTemplate: (a: number, b: number, c: number, d: number, e: number, f: number) => void;
     readonly interpolateTemplate: (a: number, b: number, c: number, d: number) => void;
     readonly isValidFelIdentifier: (a: number, b: number) => number;
+    readonly isValidResponseAuthored: (a: number, b: number) => number;
     readonly itemAtPath: (a: number, b: number, c: number, d: number, e: number) => void;
     readonly itemLocationAtPath: (a: number, b: number, c: number, d: number, e: number) => void;
     readonly normalizeIndexedPath: (a: number, b: number, c: number) => void;
     readonly resolveOptionSetsOnDefinition: (a: number, b: number, c: number) => void;
+    readonly resolveVocabulary: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => void;
     readonly sanitizeFelIdentifier: (a: number, b: number, c: number) => void;
+    readonly selectResponsesJson: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => void;
     readonly subjectIdJson: (a: number, b: number, c: number, d: number, e: number) => void;
     readonly __wbindgen_export: (a: number, b: number) => number;
     readonly __wbindgen_export2: (a: number, b: number, c: number, d: number) => number;

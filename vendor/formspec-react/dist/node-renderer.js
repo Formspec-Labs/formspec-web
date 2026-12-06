@@ -4,7 +4,7 @@ import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-run
 import { Workspace } from './workspace';
 import React, { useMemo, useCallback, useEffect, useId, useRef, useState, } from 'react';
 import { signal as createSignal } from '@preact/signals-core';
-import { invokeResponseAction, } from '@formspec-org/engine';
+import { invokeResponseAction, } from '@formspec-org/engine/render';
 import { useFormspecContext } from './context';
 import { useChromeText } from './use-chrome-text';
 import { actionResultMessage, useActionFeedbackOutlet } from './action-feedback.js';

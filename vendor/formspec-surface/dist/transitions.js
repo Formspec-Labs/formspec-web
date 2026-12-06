@@ -58,7 +58,7 @@
  * actual posture.
  */
 import { CLOSED_RESPONSE_ACTION_INTENTS } from '@formspec-org/app-graph';
-import { autoPlacedDefinitionActions, createFormEngine, isFormspecEngineInitialized, isPlainJsonArray, isPlainJsonObject, isValidDefinitionResponseActionsDocument, resolveResponseAction, } from '@formspec-org/engine';
+import { autoPlacedDefinitionActions, createFormEngine, isFormspecEngineInitialized, isPlainJsonArray, isPlainJsonObject, isValidDefinitionResponseActionsDocument, resolveResponseAction, } from '@formspec-org/engine/render';
 import { extractBreakpointEntries, matchBreakpoint, planDefinitionLayout, } from '@formspec-org/layout';
 import { surfaceDiagnostic } from './diagnostics.js';
 import { routeHref, routeInSurface, } from './composition.js';

@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   evalFEL,
+  initFormspecEngine,
   interpolateMessage,
   LocaleStore,
   preactReactiveRuntime,
-} from '@formspec-org/engine';
-import { initFormspecEngine } from '@formspec-org/engine/init-formspec-engine';
+} from '@formspec-org/engine/render';
 import {
   resolveSurfaceLocaleStrings,
   type SurfaceStrings,

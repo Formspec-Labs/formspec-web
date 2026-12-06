@@ -1,4 +1,4 @@
-import type { ReadonlyEngineSignal } from '@formspec-org/engine';
+import type { ReadonlyEngineSignal } from '@formspec-org/engine/render';
 /**
  * Subscribe to a Preact `ReadonlyEngineSignal` from React.
  *

@@ -3,7 +3,7 @@
  * `@formspec-org/types` `ResponseSelector` backed directly by `formspec-server` endpoints.
  */
 import { parseJsonExact } from '@formspec-org/integrity-canonical';
-import { deepEqual } from '@formspec-org/engine';
+import { deepEqual } from '@formspec-org/engine/render';
 import type { SurfaceDraftFence } from '@formspec-org/surface-react';
 import type {
   DraftKey,

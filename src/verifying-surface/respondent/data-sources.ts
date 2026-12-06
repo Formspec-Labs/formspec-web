@@ -1,4 +1,4 @@
-import { initFormspecEngine } from '@formspec-org/engine';
+import { initFormspecEngine } from '@formspec-org/engine/render';
 import {
   createDocumentResourceDataSourceLoader,
   type DataSourceActiveContext,

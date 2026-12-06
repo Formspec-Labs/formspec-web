@@ -1,5 +1,5 @@
 /** @filedesc Serialize checkpoints and fence filing actions against one editable form revision. */
-import { deepEqual, invokeResponseActionAsync, planResponseActionEffects, preactReactiveRuntime, resolveAutosaveResponseAction, resolveResponseAction, resolveResponseActionValidationTuple, ResponseActionsPreconditionCatalog, } from '@formspec-org/engine';
+import { deepEqual, invokeResponseActionAsync, planResponseActionEffects, preactReactiveRuntime, resolveAutosaveResponseAction, resolveResponseAction, resolveResponseActionValidationTuple, ResponseActionsPreconditionCatalog, } from '@formspec-org/engine/render';
 import { readSubmitEvaluation, summarizeDraftProgress } from './draft-progress.js';
 import { filingAction } from '@formspec-org/surface';
 import { parseJsonExact } from '@formspec-org/integrity-canonical';

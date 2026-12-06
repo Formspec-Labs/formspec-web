@@ -1,4 +1,4 @@
-import type { FormDefinition, FormResponse, ResponseSelectionDelivery } from '@formspec-org/types';
+import type { FormDefinition, FormResponse, ResponseSelectionDelivery, ResponseSelectionRecord, SelectResponses } from '@formspec-org/types';
 /** Parsed JSON from `fel_analysis_to_json_value` (Rust) — pass through to {@link normalizeFelAnalysisError}. */
 export type WasmFelAnalysisResultJson = {
     valid: boolean;
@@ -338,4 +338,23 @@ export declare function wasmComputeDependencyGroups(entriesJson: string): Array<
     entries: number[];
     reason: string;
 }>;
+/**
+ * Parse exact JSON once and return an unforgeable token proving the text is
+ * one complete JSON object so `selectResponses` can embed it without re-parsing.
+ */
+export declare function parseVerifiedJsonObject(text: string): {
+    value: Record<string, unknown>;
+    token: object;
+};
+/** Associate a previously verified JSON object token with a shallow copy of a selection record. */
+export declare function attachVerifiedJsonToken(record: ResponseSelectionRecord, token: object): ResponseSelectionRecord;
+/**
+ * Execute an authorized Response selection using runtime WASM (no tools WASM required).
+ * Set `context.upstreamSubject` to null when the upstream Definition has no subject.
+ */
+export declare const selectResponses: SelectResponses;
+/** Check whether authored specifies a valid Response ordering instant (runtime WASM). */
+export declare function isValidResponseAuthored(authored: string): boolean;
+/** Resolve a terminology binding across Registry documents using Ontology-over-Registry precedence (runtime WASM). */
+export declare function wasmResolveVocabulary(registries: unknown[], system: string, version?: string, filter?: import('./interfaces.js').VocabularyFilter): import('./interfaces.js').ResolvedVocabulary;
 export {};

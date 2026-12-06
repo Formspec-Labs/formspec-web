@@ -2,7 +2,7 @@
   "version": 1,
   "platform": "linux/arm64",
   "sources": {
-    "formspec": "1345855e1dea781b2eb082d8fdb499cb5a972b53",
+    "formspec": "32f6558c1af88ca9cd25cb0454a535423455a7ca",
     "fel-core": "5ad7d2f6074b52eb9044cbc25e5c995ceec0240a",
     "integrity-stack": "f0885ef6e2e568a2c86314c5cd0177e4c6ad83a1"
   },
@@ -15,23 +15,23 @@
     },
     {
       "path": "vendor/formspec-engine/wasm-pkg-runtime/formspec_wasm_runtime.d.ts",
-      "sha256": "ca7e01ac6c243dea8b78ee39f99aa32beb0e60b9375ef33519aebe7469a3f8dc",
-      "bytes": 15515
+      "sha256": "6b7d52cb58f6fe60e8244a65d878277598efd4823e83f132314ac967f5eb3fd7",
+      "bytes": 16834
     },
     {
       "path": "vendor/formspec-engine/wasm-pkg-runtime/formspec_wasm_runtime.js",
-      "sha256": "f9ddff34ebcfa033330138945bffef9e6c283b10f61e2f9a83b5e79975696c58",
-      "bytes": 62270
+      "sha256": "623f3b5d878185c5434f2fc24d4d903f2fa53ff788389030cf5694165fbcb7ac",
+      "bytes": 66439
     },
     {
       "path": "vendor/formspec-engine/wasm-pkg-runtime/formspec_wasm_runtime_bg.wasm",
-      "sha256": "7fbc5f3e7cd7ba8abdfac63137f50649ae45c11e03823e628e6e22748fc6b23f",
-      "bytes": 2320912
+      "sha256": "40f33af5c3c41a8dc0129d7f6657bba0db1dd73ac014e9853056fe2c2da321ae",
+      "bytes": 2503295
     },
     {
       "path": "vendor/formspec-engine/wasm-pkg-runtime/formspec_wasm_runtime_bg.wasm.d.ts",
-      "sha256": "44e05ab634c1c5a57d55a326457b81d786543d8a2823182514171461f4dc54be",
-      "bytes": 4279
+      "sha256": "d02fa5b699bdf42110fe2a8c6f0f23635df91fe685988397f83c7376b781d017",
+      "bytes": 4613
     },
     {
       "path": "vendor/formspec-engine/wasm-pkg-runtime/package.json",
@@ -45,18 +45,18 @@
     },
     {
       "path": "vendor/formspec-engine/wasm-pkg-tools/formspec_wasm_tools.d.ts",
-      "sha256": "b136b0b13ab419edeeb47f6e7bed51b2bbda4d33cab397b711d31cdf3cc5d18c",
-      "bytes": 22932
+      "sha256": "66cdd5c07d9923a076b0a528485bbbc0479204d08c70020376ab643d8ddeb724",
+      "bytes": 23074
     },
     {
       "path": "vendor/formspec-engine/wasm-pkg-tools/formspec_wasm_tools.js",
-      "sha256": "23d076755bc13af44f090850c7bf70cb1a8d2850602dfd9ceba8d272793767e1",
-      "bytes": 96776
+      "sha256": "7878127b166f3d7490ddbab7dffa0b67baea186888e4622b4175dd8bb2cbe9dd",
+      "bytes": 96918
     },
     {
       "path": "vendor/formspec-engine/wasm-pkg-tools/formspec_wasm_tools_bg.wasm",
-      "sha256": "47ca281709cdc4f4be8a268454e499a9ddbef55e6539e9587aa203bd894524ae",
-      "bytes": 4860951
+      "sha256": "4cf0c01f56ebcc3816c2d4efc6388f170fce058b78f7d365d683d71e4eeaaf78",
+      "bytes": 4869456
     },
     {
       "path": "vendor/formspec-engine/wasm-pkg-tools/formspec_wasm_tools_bg.wasm.d.ts",

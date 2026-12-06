@@ -8,7 +8,7 @@ import {
   type ResponseActionInvocationResult,
   type ResponseActionLifecycleKind,
   type ResponseActionLifecyclePayload,
-} from '@formspec-org/engine';
+} from '@formspec-org/engine/render';
 import type {
   ResponseActionInvoker,
   ResponseActionInvokerResult,

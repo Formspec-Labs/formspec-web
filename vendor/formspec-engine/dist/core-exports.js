@@ -10,7 +10,7 @@ export { createDemoSubmitResponseActions, } from './demo-submit-response-actions
 // no convenience wrapper that silently substitutes an empty string.
 export { RESPONSE_ACTIONS_EFFECT_TIME_BINDINGS, RESPONSE_ACTIONS_PRECONDITION_BINDINGS, ResponseActionsPreconditionCatalog, } from './precondition-catalog.js';
 export { preactReactiveRuntime } from './reactivity/preact-runtime.js';
-export { initFormspecEngine, initFormspecEngine as initEngine, initFormspecEngineTools, isFormspecEngineInitialized, isFormspecEngineToolsInitialized, } from './init-formspec-engine.js';
+export { initFormspecEngine, initFormspecEngine as initEngine, isFormspecEngineInitialized, } from './init-runtime.js';
 export { attachAuthoredSignature, buildValidationReportEnvelope } from './engine/response-assembly.js';
 export { deepEqual, toValidationResults } from './engine/helpers.js';
 export { normalizeBcp47, LocaleStore } from './locale.js';
@@ -27,4 +27,9 @@ export { wasmAssembleCandidate as assembleCandidate, wasmCanonicalizeResponseDat
  * Core's subject id from a subject type and typed keys, using runtime WASM only. For hosts that
  * key storage by subject before an engine exists; `FormEngine` derives `Response.subject.id` itself.
  */
-export { wasmResponseSubjectId as responseSubjectId } from './wasm-bridge-runtime.js';
+export { attachVerifiedJsonToken, isValidResponseAuthored, parseVerifiedJsonObject, selectResponses, wasmEvalFel as evalFEL, wasmEvaluateScreenerDocument, wasmResolveVocabulary as resolveVocabulary, wasmResponseSubjectId as responseSubjectId, } from './wasm-bridge-runtime.js';
+export { createMappingEngine, RuntimeMappingEngine } from './mapping/RuntimeMappingEngine.js';
+export { isNumericType, isDateType, isChoiceType, isTextType, isBinaryType, isBooleanType, isMoneyType, isUriType, } from './taxonomy.js';
+export { interpolateMessage } from './interpolate-message.js';
+export { optionMatchesComboboxQuery } from './combobox-option-filter.js';
+export { evaluateResponseActionEffectExpression } from './response-action-effect-expression.js';

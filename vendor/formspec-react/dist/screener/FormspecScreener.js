@@ -1,6 +1,6 @@
 'use client';
 import { jsx as _jsx, Fragment as _Fragment, jsxs as _jsxs } from "react/jsx-runtime";
-import { jsonValueText, parseJsonNumber } from '@formspec-org/engine';
+import { jsonValueText, parseJsonNumber } from '@formspec-org/engine/render';
 /** @filedesc FormspecScreener — standalone eligibility gate component. */
 import { NativeSelectControl } from '../defaults/fields/controls/native-select';
 import { useId } from 'react';

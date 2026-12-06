@@ -1,5 +1,5 @@
 /** @filedesc Bind maintained filing widget actions to the committed form draft. */
-import { resolveResponseAction } from '@formspec-org/engine';
+import { resolveResponseAction } from '@formspec-org/engine/render';
 import { filingAction } from '@formspec-org/surface';
 import { usesDraftCheckpoint } from './draft-writer.js';
 export function fenceDraftWidgetActions(executor, session, definitions, current) {

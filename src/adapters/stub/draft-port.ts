@@ -1,4 +1,4 @@
-import { initFormspecEngine, responseSubjectId } from '@formspec-org/engine';
+import { initFormspecEngine, responseSubjectId } from '@formspec-org/engine/render';
 import { parseJsonExact } from '@formspec-org/integrity-canonical';
 import {
   canonicalDraftProgress,

@@ -3,7 +3,7 @@ import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 /** @filedesc Private provider feedback with one originating form-content outlet. */
 import { createContext, useContext, useId, useLayoutEffect, useMemo, useRef } from 'react';
 import { signal } from '@preact/signals-core';
-import { preactReactiveRuntime } from '@formspec-org/engine';
+import { preactReactiveRuntime } from '@formspec-org/engine/render';
 import { actionContentFingerprint } from './action-feedback-freshness.js';
 import { needTraceAttrs } from './projection-metadata.js';
 import { useChromeText } from './use-chrome-text.js';

@@ -1,7 +1,7 @@
 /** @filedesc MoneyInput amount + currency adornment. */
 'use client';
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
-import { jsonNumberText, jsonValueText } from '@formspec-org/engine';
+import { jsonNumberText, jsonValueText } from '@formspec-org/engine/render';
 import { useChromeText } from '../../../use-chrome-text';
 import { formatMoneyDisplay, normalizeMoneyInput, toCurrencySymbol, useCurrencyDraft, } from './currency-format';
 export { formatMoneyDisplay, normalizeMoneyInput };

@@ -6,7 +6,7 @@ import type {
   IntakeHandoff,
   ValidationReport,
 } from '@formspec-org/types';
-import type { IFormEngine } from '@formspec-org/engine';
+import type { IFormEngine } from '@formspec-org/engine/render';
 import type { IdentityPolicyConfig } from '../config/types.ts';
 import type { DraftKey } from '../ports/draft-store.ts';
 import type {

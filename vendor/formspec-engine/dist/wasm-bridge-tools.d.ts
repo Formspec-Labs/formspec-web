@@ -1,5 +1,4 @@
 /** @filedesc Tools WASM — lazy init and wrappers for `formspec_wasm_tools` (lint, mapping, assembly, FEL authoring helpers). */
-import type { ResponseSelectionRecord, SelectResponses } from '@formspec-org/types';
 import { type FELDependencies } from './wasm-bridge-runtime.js';
 import type { FELConditionGroupLiftResult } from './interfaces.js';
 export type WasmToolsModule = typeof import('../wasm-pkg-tools/formspec_wasm_tools.js');
@@ -21,23 +20,7 @@ export declare function assertRuntimeToolsSplitAbiMatch(runtimeVersion: string, 
 export declare function getToolsWasmDynamicImportCountForTest(): number;
 /** @internal Reset import counter (use only in isolated test processes). */
 export declare function resetToolsWasmDynamicImportCountForTest(): void;
-/**
- * Parse exact JSON once and return an unforgeable token proving the text is
- * one complete JSON object so `selectResponses` can embed it without re-parsing.
- */
-export declare function parseVerifiedJsonObject(text: string): {
-    value: Record<string, unknown>;
-    token: object;
-};
-/** Associate a previously verified JSON object token with a shallow copy of a selection record. */
-export declare function attachVerifiedJsonToken(record: ResponseSelectionRecord, token: object): ResponseSelectionRecord;
-/**
- * Execute an authorized preview Response selection after initializing tools WASM.
- * Set `context.upstreamSubject` to null when the upstream Definition has no subject.
- */
-export declare const selectResponses: SelectResponses;
-/** Check whether authored specifies a valid Response ordering instant. */
-export declare function isValidResponseAuthored(authored: string): boolean;
+export { attachVerifiedJsonToken, isValidResponseAuthored, parseVerifiedJsonObject, selectResponses, wasmResolveVocabulary, } from './wasm-bridge-runtime.js';
 /** Parse a FEL expression and return whether it's valid. */
 export declare function wasmParseFel(expression: string): boolean;
 /** Tokenize a FEL expression and return positioned token records. */
@@ -271,5 +254,3 @@ export declare function wasmValidateExtensionUsage(items: unknown[], registryEnt
     code: 'UNRESOLVED_EXTENSION' | 'EXTENSION_RETIRED' | 'EXTENSION_DEPRECATED';
     message: string;
 }>;
-/** Resolve a terminology binding across Registry documents using Ontology-over-Registry precedence. */
-export declare function wasmResolveVocabulary(registries: unknown[], system: string, version?: string, filter?: import('./interfaces.js').VocabularyFilter): import('./interfaces.js').ResolvedVocabulary;

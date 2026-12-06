@@ -10,6 +10,7 @@ import { dereferenceBundleExport, type BundleExport } from '@formspec-org/surfac
 import { SIGNING_CEREMONY_WIDGET_SHAPE, RESPONSE_REVIEW_WIDGET_SHAPE } from '@formspec-org/surface-react';
 import type { FormResponse, LocaleDocument } from '@formspec-org/types';
 import type { SigningContent } from '@formspec-org/types';
+import * as engineRender from '@formspec-org/engine/render';
 import { createFormEngine } from '@formspec-org/engine/render';
 import { initFormspecEngine } from '@formspec-org/engine/init-formspec-engine';
 import * as engineInitialization from '@formspec-org/engine/init-formspec-engine';
@@ -419,24 +420,24 @@ describe('explicit native package composition', () => {
     } finally { mounted.unmount(); boot.host.dispose(); window.history.replaceState(null, '', '/'); }
   }, 30000);
 
-  it('awaits runtime then tools for an admitted initial-data Mapping before publishing the host', async () => {
+  it('awaits runtime without loading tools for a standard initial-data Mapping before publishing the host', async () => {
     const test = await completeStudioFixture(true); const order: string[] = [];
     let release: (() => void) | undefined;
-    vi.spyOn(engineInitialization, 'initFormspecEngine').mockImplementation(async () => { order.push('runtime'); });
-    vi.spyOn(engineInitialization, 'initFormspecEngineTools').mockImplementation(async () => {
-      order.push('tools-start'); await new Promise<void>(resolve => { release = resolve; }); order.push('tools-ready');
+    vi.spyOn(engineRender, 'initFormspecEngine').mockImplementation(async () => {
+      order.push('runtime-start'); await new Promise<void>(resolve => { release = resolve; }); order.push('runtime-ready');
     });
+    const tools = vi.spyOn(engineInitialization, 'initFormspecEngineTools');
     let published = false;
     const pending = createDefaultComposition(test.config, test.options).nativePackageRespondent!.load().then(boot => { published = true; return boot; });
-    await vi.waitFor(() => expect(order).toEqual(['runtime', 'tools-start']));
+    await vi.waitFor(() => expect(order).toEqual(['runtime-start']));
     expect(published).toBe(false); expect(test.initialDataSources).not.toHaveBeenCalled();
     release!(); const boot = await pending;
-    expect(order).toEqual(['runtime', 'tools-start', 'tools-ready']); boot.host.dispose();
+    expect(order).toEqual(['runtime-start', 'runtime-ready']); expect(tools).not.toHaveBeenCalled(); boot.host.dispose();
   });
-  it('refuses boot when required tools initialization fails', async () => {
+  it('refuses boot when required runtime initialization fails for an initial-data Mapping', async () => {
     const test = await completeStudioFixture(true);
-    vi.spyOn(engineInitialization, 'initFormspecEngineTools').mockRejectedValue(new Error('selected-tools-unavailable'));
-    await expect(createDefaultComposition(test.config, test.options).nativePackageRespondent!.load()).rejects.toThrow('selected-tools-unavailable');
+    vi.spyOn(engineRender, 'initFormspecEngine').mockRejectedValue(new Error('selected-runtime-unavailable'));
+    await expect(createDefaultComposition(test.config, test.options).nativePackageRespondent!.load()).rejects.toThrow('selected-runtime-unavailable');
     expect(test.initialDataSources).not.toHaveBeenCalled();
     expect(test.requests.filter(request => request.url.startsWith('https://server.example.test'))).toHaveLength(0);
   });

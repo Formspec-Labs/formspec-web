@@ -1,5 +1,5 @@
 /** @filedesc Exact, renderer-owned semantic control lookup and activation. */
-import type { ResponseActionInvocationContext, ResponseActionInvocationResult } from '@formspec-org/engine';
+import type { ResponseActionInvocationContext, ResponseActionInvocationResult } from '@formspec-org/engine/render';
 export type SemanticControlSubjectKind = 'definition-item' | 'response-action';
 /**
  * Portable owner identity. This deliberately contains no DOM selector,

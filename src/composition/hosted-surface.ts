@@ -1,4 +1,4 @@
-import { invokeResponseActionAsync, resolveResponseAction, type FormEngineOptions } from '@formspec-org/engine';
+import { invokeResponseActionAsync, resolveResponseAction, type FormEngineOptions } from '@formspec-org/engine/render';
 import {
   createBundleComponentResolver,
   createSessionBoundaryDataSourceAuthorizer,

@@ -35,7 +35,7 @@ import type { NativeScreenerSlotProps, SurfaceScreenerCompletionPolicy } from '.
 import { type SurfaceRouteTitleResolver } from './title-presentation.js';
 import type { DataSourceRevisionSelector } from './data-source-revision.js';
 import { type DataSourceAuthorizer, type DataSourceLoader, type DataSourcePayloadValidator, type SurfaceDiagnostic, type SurfaceRoutePlan, type SurfaceStrings } from '@formspec-org/surface';
-import type { FormEngineOptions } from '@formspec-org/engine';
+import type { FormEngineOptions } from '@formspec-org/engine/render';
 import type { OntologyDocument, LocaleDocument, ReferencesDocument, RegistryEntry, ResponseActionsDocument } from '@formspec-org/types';
 import { type FormStatusOptions } from './FormStatus.js';
 import { type SurfaceDefinitionFormRenderInput, type SurfaceDefinitionFormRenderer, type SurfaceFormSession, type SurfaceSemanticControlScopeResolver } from './SurfaceSlot.js';
@@ -79,7 +79,7 @@ export interface SurfaceRouteViewProps {
     runtimeGeneration?: string | undefined;
     onWidgetActionReport?: ((report: SurfaceWidgetActionReport) => void) | undefined;
     onRuntimeDiagnosticsChange?: ((scope: string, diagnostics: readonly SurfaceDiagnostic[]) => void) | undefined;
-    onSlotFormEngineChange?: ((slotKey: string, engine: import('@formspec-org/engine').IFormEngine | undefined) => void) | undefined;
+    onSlotFormEngineChange?: ((slotKey: string, engine: import('@formspec-org/engine/render').IFormEngine | undefined) => void) | undefined;
     onSlotVisibilityChange?: ((slotKey: string, nextRefs: ReadonlySet<string> | undefined, baselineKey: string) => void) | undefined;
     renderDefinitionForm?: SurfaceDefinitionFormRenderer | undefined;
     definitionActionInvoker?: SurfaceDefinitionFormRenderInput['responseActionInvoker'] | undefined;

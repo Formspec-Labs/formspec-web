@@ -1,4 +1,4 @@
-import type { IFormEngine, ResolvedValidationResult } from '@formspec-org/engine';
+import type { IFormEngine, ResolvedValidationResult } from '@formspec-org/engine/render';
 /** True when a field value contains any non-blank user or prefilled input. */
 export declare function isFieldValueNonEmpty(value: unknown): boolean;
 /**

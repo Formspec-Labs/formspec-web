@@ -1,5 +1,5 @@
 /** @filedesc Declarative Mapping (`materialize_mapping` / `createMappingEngine`) feeding `ReceiptPanel` from a respondent-scoped receipt (`fs-c0cc`). */
-import { createMappingEngine, type IRuntimeMappingEngine } from '@formspec-org/engine';
+import { createMappingEngine, type IRuntimeMappingEngine } from '@formspec-org/engine/render';
 import type { ReceiptFact, ReceiptPanelData } from '@formspec-org/surface-react';
 import type { MappingDocument } from '@formspec-org/types';
 import type { RespondentServerReceipt } from '../../adapters/http/response-receipt.ts';

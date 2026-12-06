@@ -1,4 +1,3 @@
-import { initFormspecEngine, initFormspecEngineTools } from '@formspec-org/engine/init-formspec-engine';
 import type { ScreenerHydration } from '../ports/screener-hydration.ts';
 import type { SavedCandidateHydration } from '../ports/evaluation-hydration.ts';
 import type { HttpResponseSigningPolicy } from '../adapters/http/response-signing.ts';
@@ -10,7 +9,7 @@ import { bindPackageDefinitionSource } from './package-definition-source.ts';
 import { taskRequiresExternalHydration } from '../adapters/http/task-candidate-hydration.ts';
 import { targetDefinitionMatches } from '@formspec-org/types';
 import { canonicalResponseHandoffBytes as handoffBytes } from '@formspec-org/integrity-canonical';
-import { resolveServiceRequest, resolveAuthoredSigningContent, resolveResponseAction } from '@formspec-org/engine/render';
+import { initFormspecEngine, resolveServiceRequest, resolveAuthoredSigningContent, resolveResponseAction } from '@formspec-org/engine/render';
 import { createSemanticControlRegistry } from '@formspec-org/react';
 import { dereferenceBundleExport, flattenRegistryEntries, routeParamMarkers, type BundleExport } from '@formspec-org/surface';
 import { SIGNING_CEREMONY_WIDGET_SHAPE } from '@formspec-org/surface-react';
@@ -83,11 +82,18 @@ async function loadQualifiedNativePackage(config: FormspecWebConfig, options: Na
         ownedDraftRestorationSites.push({ surfaceRef: url, routeId: route.id, slotId: slot.id });
     }
   }
-  const needsInitialDataMapping = resolved.surfaces.some(surface => surface.routes.some(route => (route.slots ?? []).some(slot =>
-    slot.slotType === 'definition-form' && typeof record(record(slot.binding)?.initialData)?.mappingRef === 'string')));
-  if (needsInitialDataMapping) {
+  const initialDataMappingRefs = resolved.surfaces.flatMap(surface => surface.routes.flatMap(route => (route.slots ?? []).flatMap(slot => {
+    const ref = slot.slotType === 'definition-form' ? record(record(slot.binding)?.initialData)?.mappingRef : undefined;
+    return typeof ref === 'string' ? [ref] : [];
+  })));
+  if (initialDataMappingRefs.length > 0) {
     await initFormspecEngine();
-    await initFormspecEngineTools();
+    const needsSourceSchemaTools = initialDataMappingRefs.some(ref =>
+      resolved.mappings?.some(handle => handle.mappingRef === ref && Boolean(handle.document.sourceSchema)));
+    if (needsSourceSchemaTools) {
+      const { initFormspecEngineTools } = await import('@formspec-org/engine/init-formspec-engine');
+      await initFormspecEngineTools();
+    }
   }
   const localeFor = (locale: string) => {
     const matches = localeDocuments.filter(document => document.locale === locale

@@ -1,5 +1,5 @@
 /** @filedesc Retain editable draft sessions across browser history and qualify all access by key. */
-import { createFormEngine, initFormspecEngine, responseSubjectId, } from '@formspec-org/engine';
+import { createFormEngine, initFormspecEngine, responseSubjectId, } from '@formspec-org/engine/render';
 import { parseJsonExact } from '@formspec-org/integrity-canonical';
 import { resolvePageSequence } from '@formspec-org/layout';
 import { collectReferencedRowKeys, extractRowReferences, } from '@formspec-org/surface';

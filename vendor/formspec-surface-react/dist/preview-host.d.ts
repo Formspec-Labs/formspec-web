@@ -1,5 +1,5 @@
 import { type BundleExport, type DataSourcePayloadValidator, type SurfaceDefinitionComponentResolver, type SurfaceScenarioSchemaValidator } from '@formspec-org/surface';
-import type { FormEngineOptions } from '@formspec-org/engine';
+import type { FormEngineOptions } from '@formspec-org/engine/render';
 import { type PreviewFilingStore, type PreviewFilingStoreOptions } from './browser-draft-port.js';
 import type { SurfacePreviewEdition } from './BrowserSurfaceApp.js';
 export declare function createSurfacePreviewEdition(input: {

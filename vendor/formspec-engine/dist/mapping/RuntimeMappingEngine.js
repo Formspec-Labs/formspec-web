@@ -1,7 +1,7 @@
 /** @filedesc Runtime mapping document execution with WASM core and TS adapter formatting. */
 import { isJsonRecord, isRawJson, jsonNumberText, jsonValueText, } from '../json-values.js';
 import { isWasmReady, wasmExecuteMappingDocRuntime } from '../wasm-bridge-runtime.js';
-import { isWasmToolsReady, wasmExecuteMappingDoc } from '../wasm-bridge-tools.js';
+import { executeRegisteredToolsMappingDoc, isRegisteredWasmToolsReady } from '../wasm-tools-hook.js';
 function isScalarMappingValue(v) {
     return v === null || v === undefined || typeof v !== 'object' || isRawJson(v);
 }
@@ -592,7 +592,7 @@ export class RuntimeMappingEngine {
     execute(direction, source) {
         const needsToolsValidation = Boolean(this.doc.sourceSchema);
         if (needsToolsValidation) {
-            if (!isWasmToolsReady()) {
+            if (!isRegisteredWasmToolsReady()) {
                 return {
                     direction,
                     output: {},
@@ -621,7 +621,7 @@ export class RuntimeMappingEngine {
         let wasmResult;
         try {
             wasmResult = needsToolsValidation
-                ? wasmExecuteMappingDoc(this.doc, source, direction)
+                ? executeRegisteredToolsMappingDoc(this.doc, source, direction)
                 : wasmExecuteMappingDocRuntime(this.doc, source, direction);
         }
         catch (e) {

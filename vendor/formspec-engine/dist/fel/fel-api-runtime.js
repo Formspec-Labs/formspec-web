@@ -1,5 +1,5 @@
 /** @filedesc Path helpers and runtime-WASM FEL surface (`wasm-bridge-runtime` only; ADR 0050). */
-import { wasmAnalyzeFel, wasmAnalyzeFelWithFieldTypes, wasmComputeDependencyGroups, wasmEvalFelWithTrace, wasmEvalFelWithContextTrace, wasmEvaluateDefinition, wasmEvaluateFiled, wasmGetFelDependencies, wasmIsValidFelIdentifier, wasmItemAtPath, wasmNormalizeIndexedPath, wasmSanitizeFelIdentifier, } from '../wasm-bridge-runtime.js';
+import { wasmAnalyzeFel, wasmAnalyzeFelWithFieldTypes, wasmComputeDependencyGroups, wasmEvalFelWithTrace, wasmEvalFelWithContextTrace, wasmEvaluateDefinition, wasmEvaluateFiled, wasmGetFelDependencies, wasmIsValidFelIdentifier, wasmItemAtPath, wasmNormalizeIndexedPath, wasmResolveVocabulary, wasmSanitizeFelIdentifier, } from '../wasm-bridge-runtime.js';
 import { lineColumnAtCharOffset, normalizeFelAnalysisError, } from './normalize-fel-analysis-error.js';
 export { lineColumnAtCharOffset, normalizeFelAnalysisError };
 export const normalizeIndexedPath = wasmNormalizeIndexedPath;
@@ -61,3 +61,5 @@ export const isValidFELIdentifier = wasmIsValidFelIdentifier;
 export const sanitizeFELIdentifier = wasmSanitizeFelIdentifier;
 /** Compute dependency groups from recorded changeset entries (delegates to Rust/WASM). */
 export const computeDependencyGroups = wasmComputeDependencyGroups;
+/** Resolve a terminology binding across loaded Registry documents using runtime WASM. */
+export const resolveVocabulary = wasmResolveVocabulary;

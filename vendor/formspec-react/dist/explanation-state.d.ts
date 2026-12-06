@@ -1,4 +1,4 @@
-import type { IFormEngine, ReadonlyEngineSignal, SubmitEvaluationSnapshot } from '@formspec-org/engine';
+import type { IFormEngine, ReadonlyEngineSignal, SubmitEvaluationSnapshot } from '@formspec-org/engine/render';
 export type ExplanationState = ReturnType<IFormEngine['getExplanationState']>;
 /** How long edits must pause before the paused Submit evaluation is read again. */
 export declare const EXPLANATION_READ_PAUSE_MS = 250;

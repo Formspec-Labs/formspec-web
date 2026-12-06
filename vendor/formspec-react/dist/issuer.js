@@ -2,7 +2,7 @@
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 /** @filedesc React issuer chrome and query-override helpers. */
 import { useEffect, useState } from 'react';
-import { resolveLangValue, } from '@formspec-org/engine';
+import { resolveLangValue, } from '@formspec-org/engine/render';
 import { useSignal } from './use-signal';
 export function IssuerChromeSlot({ engine, hostOrigin, mode = 'light', headerWidth = 'wide', }) {
     const localeTick = useSignal(engine.localeSignal);

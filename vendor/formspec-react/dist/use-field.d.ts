@@ -1,4 +1,4 @@
-import type { ResolvedOption, ResolvedValidationResult } from '@formspec-org/engine';
+import type { ResolvedOption, ResolvedValidationResult } from '@formspec-org/engine/render';
 export interface UseFieldResult {
     id: string;
     path: string;

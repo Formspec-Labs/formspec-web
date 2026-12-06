@@ -24,8 +24,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { FormspecScreener } from '@formspec-org/react';
-import { wasmEvaluateScreenerDocument } from '@formspec-org/engine';
-import { initFormspecEngine } from '@formspec-org/engine/init-formspec-engine';
+import { initFormspecEngine, wasmEvaluateScreenerDocument } from '@formspec-org/engine/render';
 import type { DeterminationRecord, PhaseResult, RouteResult } from '@formspec-org/types';
 import type { Composition } from '../composition/types.ts';
 import type { FormspecWebConfig } from '../config/types.ts';

@@ -15,11 +15,11 @@ import {
   createDemoSubmitResponseActions,
   createFormEngine,
   evaluateResponseActionEffectExpression,
+  initFormspecEngine,
   type IFormEngine,
   type InstanceSourceResolver,
   type ResolvedIssuer,
-} from '@formspec-org/engine';
-import { initFormspecEngine, initFormspecEngineTools } from '@formspec-org/engine/init-formspec-engine';
+} from '@formspec-org/engine/render';
 import {
   FormspecNode,
   FormspecFormContent,
@@ -1537,10 +1537,6 @@ async function createReadyState(
         composition.definitionSource.getThemeDocument?.(composition.initialDefinitionUrl),
         composition.definitionSource.getResponseActionsDocument?.(composition.initialDefinitionUrl),
       ]);
-  if (authoredResponseActions?.actions.some(action => action.effects?.some(effect =>
-    effect.type === 'hostEvent' && effect.detailRef !== undefined))) {
-    await initFormspecEngineTools();
-  }
   const verifiedComponentGraph = componentGraphHasCompletedEvidence({ componentGraph, hostEvidence })
     ? componentGraph ?? null
     : null;

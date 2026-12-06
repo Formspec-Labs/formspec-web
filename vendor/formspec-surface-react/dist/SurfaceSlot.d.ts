@@ -2,7 +2,7 @@ import type { AdvanceTransition } from './SurfaceApp.js';
 import type { NativeScreenerSlotProps, SurfaceScreenerCompletionPolicy } from './screener-completion.js';
 import { type DataSourceRevisionSelector } from './data-source-revision.js';
 import { type ReactNode } from 'react';
-import { type ActionRefFinding, type FormEngineOptions, type IFormEngine } from '@formspec-org/engine';
+import { type ActionRefFinding, type FormEngineOptions, type IFormEngine } from '@formspec-org/engine/render';
 import type { ResponseAction, ResponseActionInvocationResult, ResponseActionsDocument as ReactResponseActionsDocument, SemanticArtifactIdentity, SemanticControlRegistry, SemanticControlScope, SemanticResponseBinding, SubmitResult } from '@formspec-org/react';
 import { type FormDefinition, type ComponentDocument, type LocaleDocument, type OntologyDocument, type ReferencesDocument, type RegistryEntry, type ResponseActionsDocument as GeneratedResponseActionsDocument } from '@formspec-org/types';
 import { type DataSourceAuthorizer, type DataSourceLoader, type DataSourceSelectionEvidence, type DataSourcePayloadValidator, type PlannedTransition, type SlotPlan, type SurfaceDiagnostic, type SurfaceSemanticOutputScope, type SurfaceStrings, type ThemeGrant } from '@formspec-org/surface';

@@ -1,4 +1,4 @@
-import { createMappingEngine, type IRuntimeMappingEngine } from '@formspec-org/engine';
+import { createMappingEngine, type IRuntimeMappingEngine } from '@formspec-org/engine/render';
 import { canonicalFiniteJson, snapshotFiniteJson, dataSourceAvailableToWidget, resolveDataSourceDescriptor,
   type DataSourceDescriptor, type DataSourceLoadRequest, type DataSourceLoader,
   type DataSourceAuthorizer, type DataSourcePayloadValidator, type MappingDocumentHandle } from '@formspec-org/surface';

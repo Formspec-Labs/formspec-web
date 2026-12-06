@@ -1,5 +1,5 @@
 /** @filedesc Select an offered browser Locale and bind the Surface shell's string family. */
-import { evalFEL, interpolateMessage, LocaleStore, preactReactiveRuntime } from '@formspec-org/engine';
+import { evalFEL, interpolateMessage, LocaleStore, preactReactiveRuntime } from '@formspec-org/engine/render';
 import { resolveSurfaceLocaleStrings } from '@formspec-org/surface';
 import { targetDefinitionMatches } from '@formspec-org/types';
 /** Build the Definition-targeted cascade without opening a draft or starting a form engine. */

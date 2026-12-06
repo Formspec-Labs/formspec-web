@@ -240,3 +240,65 @@ export function wasmComputeDependencyGroups(entriesJson) {
     const resultJson = wasm().computeDependencyGroups(entriesJson);
     return parseWasmJson(resultJson);
 }
+const verifiedObjectToken = new WeakMap();
+const verifiedRecordToken = new WeakMap();
+/**
+ * Parse exact JSON once and return an unforgeable token proving the text is
+ * one complete JSON object so `selectResponses` can embed it without re-parsing.
+ */
+export function parseVerifiedJsonObject(text) {
+    if (typeof text !== 'string') {
+        throw new TypeError('A selection record must contain one Response object.');
+    }
+    const value = parseJsonExact(text);
+    if (typeof value !== 'object' || value === null || Array.isArray(value)
+        || Object.getPrototypeOf(value) !== Object.prototype) {
+        throw new TypeError('A selection record must contain one Response object.');
+    }
+    const token = Object.freeze({});
+    verifiedObjectToken.set(token, text);
+    return { value: value, token };
+}
+/** Associate a previously verified JSON object token with a shallow copy of a selection record. */
+export function attachVerifiedJsonToken(record, token) {
+    const tagged = { ...record };
+    verifiedRecordToken.set(tagged, token);
+    return tagged;
+}
+/**
+ * Execute an authorized Response selection using runtime WASM (no tools WASM required).
+ * Set `context.upstreamSubject` to null when the upstream Definition has no subject.
+ */
+export const selectResponses = (records, selection, context) => {
+    const recordJson = records.map(record => {
+        if (record.responseJson === undefined)
+            return JSON.stringify(record);
+        const { scope, kind, recordId, implicitSubjectId, responseJson } = record;
+        // Validate one complete object before embedding it. A bracket check alone
+        // would allow the text to inject sibling record fields. Pass the original
+        // text to Rust as RawValue so digits and duplicate members stay visible.
+        const token = verifiedRecordToken.get(record);
+        if (token === undefined || verifiedObjectToken.get(token) !== responseJson) {
+            if (typeof responseJson !== 'string') {
+                throw new TypeError('A selection record must contain one Response object.');
+            }
+            const parsed = JSON.parse(responseJson);
+            if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+                throw new TypeError('A selection record must contain one Response object.');
+            }
+        }
+        const metadata = JSON.stringify({ scope, kind, recordId, implicitSubjectId });
+        return `${metadata.slice(0, -1)},"response":${responseJson}}`;
+    });
+    const resultJson = wasm().selectResponsesJson(`[${recordJson.join(',')}]`, JSON.stringify(selection), JSON.stringify(context));
+    return parseJsonExact(resultJson);
+};
+/** Check whether authored specifies a valid Response ordering instant (runtime WASM). */
+export function isValidResponseAuthored(authored) {
+    return wasm().isValidResponseAuthored(authored);
+}
+/** Resolve a terminology binding across Registry documents using Ontology-over-Registry precedence (runtime WASM). */
+export function wasmResolveVocabulary(registries, system, version, filter) {
+    const resultJson = wasm().resolveVocabulary(JSON.stringify(registries), system, version, filter ? JSON.stringify(filter) : undefined);
+    return JSON.parse(resultJson);
+}

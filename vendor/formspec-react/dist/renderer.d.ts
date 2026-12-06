@@ -1,6 +1,6 @@
 /** @filedesc FormspecForm — auto-renderer that walks LayoutNode tree into React elements. */
 import React from 'react';
-import type { IFormEngine } from '@formspec-org/engine';
+import type { IFormEngine } from '@formspec-org/engine/render';
 import type { FormspecProviderProps, SubmitResult } from './context';
 import type { ScreenerRoute, ScreenerRouteType } from './screener/types';
 import { type SubmitOptions } from './use-form';

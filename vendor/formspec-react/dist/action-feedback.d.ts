@@ -1,6 +1,6 @@
 /** @filedesc Private provider feedback with one originating form-content outlet. */
 import { type ReactNode } from 'react';
-import { type IFormEngine, type ResponseActionInvocationResult } from '@formspec-org/engine';
+import { type IFormEngine, type ResponseActionInvocationResult } from '@formspec-org/engine/render';
 import { type ChromeText } from './use-chrome-text.js';
 type Status = ResponseActionInvocationResult<unknown>['status'];
 export type ActionFeedback = {

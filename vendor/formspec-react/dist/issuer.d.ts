@@ -1,4 +1,4 @@
-import { type IFormEngine, type IssuerSource } from '@formspec-org/engine';
+import { type IFormEngine, type IssuerSource } from '@formspec-org/engine/render';
 export interface IssuerChromeSlotProps {
     engine: IFormEngine;
     hostOrigin?: string;

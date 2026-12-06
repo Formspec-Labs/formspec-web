@@ -1,7 +1,7 @@
 import { defaultFetch } from '../http/http-client.ts';
 import { isRecord } from '../../shared/is-record.ts';
 import { targetDefinitionMatches, type ComponentDocument, type FormDefinition, type LocaleDocument, type ThemeDocument } from '@formspec-org/types';
-import type { ResponseActionsDocumentInput as ResponseActionsDocument } from '@formspec-org/engine';
+import type { ResponseActionsDocumentInput as ResponseActionsDocument } from '@formspec-org/engine/render';
 import canonicalize from 'canonicalize';
 import type { BundleExportAppGraphReportProducerRequest, ComponentRouteResolver } from '@formspec-org/app-graph';
 import { snapshotFiniteJson, type BundleExport } from '@formspec-org/surface';

@@ -1750,6 +1750,11 @@ export function resolveOptionSetsOnDefinition(definition_json) {
 
 /**
  * Resolve a terminology binding across loaded Registry documents with optional Ontology overrides.
+ *
+ * # Errors
+ *
+ * Returns a `JsError` when `registries_json` or `filter_json` is malformed or the vocabulary
+ * system cannot be resolved.
  * @param {string} registries_json
  * @param {string} system
  * @param {string | null} [version]

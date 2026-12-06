@@ -1,7 +1,7 @@
 /** @filedesc Standard (non-group) field control switch — dispatches by component type. */
 'use client';
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-runtime";
-import { jsonValueText, parseJsonNumber, stepJsonNumber } from '@formspec-org/engine';
+import { jsonValueText, parseJsonNumber, stepJsonNumber } from '@formspec-org/engine/render';
 import { useChromeText } from '../../use-chrome-text';
 import { NativeSelectControl } from './controls/native-select';
 import { ComboboxSelect } from './controls/combobox-select';

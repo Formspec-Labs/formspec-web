@@ -1,5 +1,5 @@
 /** @filedesc Preview drafts, immutable filings and review fixtures over one scoped store. */
-import { attachVerifiedJsonToken, createFormEngine, deepEqual, initFormspecEngine, initFormspecEngineTools, isStamped, isValidResponseAuthored, matchesEntry, parseVerifiedJsonObject, responseSubjectId, sameAnswer, selectResponses, } from '@formspec-org/engine';
+import { attachVerifiedJsonToken, createFormEngine, deepEqual, initFormspecEngine, isStamped, isValidResponseAuthored, matchesEntry, parseVerifiedJsonObject, responseSubjectId, sameAnswer, selectResponses, } from '@formspec-org/engine/render';
 import { parseJsonExact } from '@formspec-org/integrity-canonical';
 import { resolvePageSequence } from '@formspec-org/layout';
 import { canonicalDraftProgress, canonicalFiniteJson, matchesFormSubjectPredicates, prepareResponseFiling, prepareResponseFixtures, responseDraftKey, responsePairKey, responseSelectionRecord, catalogResponseDigest, catalogResponseProjection, catalogResponseSelection, resolveDataSourceDescriptor, selectFilingStatus, selectFilingSummaryStatus, toResponseFilingSummary, } from '@formspec-org/surface';
@@ -7,7 +7,6 @@ import { definitionResponseRequests } from './definition-response-reads.js';
 import { readSubmitEvaluation, summarizeDraftProgress } from './draft-progress.js';
 export async function previewResponseRecordTools() {
     await initFormspecEngine();
-    await initFormspecEngineTools();
     return {
         parseResponse: text => parseJsonExact(text),
         subjectId: responseSubjectId,

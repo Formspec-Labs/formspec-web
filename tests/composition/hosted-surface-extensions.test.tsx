@@ -1,6 +1,6 @@
 import { cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import * as engine from '@formspec-org/engine';
+import * as engine from '@formspec-org/engine/render';
 import { dereferenceBundleExport, type BundleExport } from '@formspec-org/surface';
 import type { FormDefinition, RegistryDocument, SurfaceDocument } from '@formspec-org/types';
 import { HostedSurfaceApp } from '../../src/app/HostedSurfaceApp.tsx';

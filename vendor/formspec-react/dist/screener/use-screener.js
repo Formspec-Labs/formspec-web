@@ -1,7 +1,7 @@
 'use client';
 /** @filedesc useScreener — React hook for the Formspec screener gate. */
 import { useState, useCallback, useMemo, useRef, useLayoutEffect } from 'react';
-import { cloneJsonValue, evalFEL, wasmEvaluateScreenerDocument } from '@formspec-org/engine';
+import { cloneJsonValue, evalFEL, wasmEvaluateScreenerDocument } from '@formspec-org/engine/render';
 import { useScreenerText } from './use-screener-text';
 /**
  * Read the item's data type, supporting both the canonical schema field

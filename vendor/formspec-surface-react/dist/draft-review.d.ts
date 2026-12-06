@@ -1,5 +1,5 @@
 /** @filedesc Supply all ResponseReview inputs from one authorized committed draft. */
-import { type FormEngineOptions } from '@formspec-org/engine';
+import { type FormEngineOptions } from '@formspec-org/engine/render';
 import { type WarningAcknowledgementGroupView } from '@formspec-org/layout';
 import { type DraftReviewPlan, type SurfaceDiagnosticSite, type WidgetDataDelivery } from '@formspec-org/surface';
 import { type LocaleDocument, type RegistryEntry } from '@formspec-org/types';

@@ -11,17 +11,17 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import type * as FormsEngine from '@formspec-org/engine';
+import type * as FormsEngine from '@formspec-org/engine/render';
 
-// Pass-through mock for `@formspec-org/engine` so the M1 test can
+// Pass-through mock for `@formspec-org/engine/render` so the M1 test can
 // override `wasmEvaluateScreenerDocument` for ONE call to prove the
 // soft-error path. All other tests get the real implementation via
 // `importActual`.
-vi.mock('@formspec-org/engine', async () => {
-  const actual = await vi.importActual<typeof FormsEngine>('@formspec-org/engine');
+vi.mock('@formspec-org/engine/render', async () => {
+  const actual = await vi.importActual<typeof FormsEngine>('@formspec-org/engine/render');
   return { ...actual };
 });
-import * as engineModule from '@formspec-org/engine';
+import * as engineModule from '@formspec-org/engine/render';
 import {
   ScreenerRuntime,
   DEFERRED_CAPABILITY_COPY,

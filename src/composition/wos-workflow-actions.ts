@@ -3,7 +3,7 @@
  * `WosReviewMemosPort` (multi-round review memos, terminal disposition locks,
  * isolated single-subject reopens, and offline-digest-verified sibling-isolated exports).
  */
-import { resolveResponseAction } from '@formspec-org/engine';
+import { resolveResponseAction } from '@formspec-org/engine/render';
 import type {
   SurfaceWidgetActionDetail,
   SurfaceWidgetActionExecutor,

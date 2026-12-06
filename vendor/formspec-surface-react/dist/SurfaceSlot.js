@@ -27,7 +27,7 @@ import { NativeScreenerSlot } from './screener-completion.js';
 import { currentEffectDataSourcePorts } from './data-source-effect.js';
 import { selectDataSourceRevisions } from './data-source-revision.js';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, } from 'react';
-import { createFormEngine, createMappingEngine, initFormspecEngineTools, preactReactiveRuntime, resolveResponseActionValidationTuple, responseSubjectId, } from '@formspec-org/engine';
+import { createFormEngine, createMappingEngine, preactReactiveRuntime, resolveResponseActionValidationTuple, responseSubjectId, } from '@formspec-org/engine/render';
 import { FormspecForm } from '@formspec-org/react';
 import { resolveFieldReferences, targetDefinitionMatches, } from '@formspec-org/types';
 import { canonicalFiniteJson, loadWidgetDataInputs, loadDefinitionFormInitialData, plannedDefinitionFormActionRefs, responseActionsDocumentForDefinition, surfaceDiagnostic, } from '@formspec-org/surface';
@@ -379,6 +379,7 @@ export function renderDefaultDefinitionForm(input) {
  */
 async function executeDefinitionFormMapping({ mapping, value, }) {
     if (mapping.sourceSchema) {
+        const { initFormspecEngineTools } = await import('@formspec-org/engine/init-formspec-engine');
         await initFormspecEngineTools();
     }
     const result = createMappingEngine(mapping).reverse(value);

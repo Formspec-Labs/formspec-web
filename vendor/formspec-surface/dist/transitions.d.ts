@@ -1,4 +1,4 @@
-import { autoPlacedDefinitionActions, type IFormEngine } from '@formspec-org/engine';
+import { autoPlacedDefinitionActions, type IFormEngine } from '@formspec-org/engine/render';
 import type { ComponentDocument, FormDefinition, ThemeDocument } from '@formspec-org/types';
 import { type SurfaceDiagnostic } from './diagnostics.js';
 import { type SurfaceApp, type SurfaceRouteHandle } from './composition.js';

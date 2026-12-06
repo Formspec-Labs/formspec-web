@@ -2,7 +2,7 @@ import { jsx as _jsx, Fragment as _Fragment, jsxs as _jsxs } from "react/jsx-run
 /** @filedesc Lossless frozen Response review with qualified labels and owned attachment previews. */
 import { useCallback, useEffect, useMemo, useRef, useState, } from "react";
 import canonicalize from "canonicalize";
-import { jsonNumberText } from "@formspec-org/engine";
+import { jsonNumberText } from "@formspec-org/engine/render";
 import { getDraftReviewIrrelevantPaths, isQualifiedDraftReview } from '../internal/draft-review-qualification.js';
 import { canonicalFiniteJson, snapshotFiniteJson, } from "@formspec-org/surface";
 import { Heading, nextLevel } from "../heading.js";

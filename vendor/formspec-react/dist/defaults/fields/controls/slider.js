@@ -1,7 +1,7 @@
 /** @filedesc Slider / range input with optional ticks. */
 'use client';
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
-import { jsonValueText } from '@formspec-org/engine';
+import { jsonValueText } from '@formspec-org/engine/render';
 export function SliderControl({ field, node, common, isReadonly }) {
     const minNum = node.props?.min != null ? Number(jsonValueText(node.props.min)) : 0;
     const minStr = node.props?.min != null ? jsonValueText(node.props.min) : undefined;

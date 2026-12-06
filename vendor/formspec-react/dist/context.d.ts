@@ -1,6 +1,6 @@
 /** @filedesc FormspecProvider — React context wrapping a FormEngine + optional layout plan. */
 import React from 'react';
-import type { ActionRefFinding, ActionResolution, FormEngineOptions, IFormEngine, IssuerFetcher, IssuerSource, ReadonlyEngineSignal, ResponseAction, ResponseActionEffectDispatchContext, ResponseActionEffectOutcome, ResponseActionIdempotencyKeyContext, ResponseActionInvocationPorts, ResponseActionInvocationContext, ResponseActionInvocationResult, ResponseActionPreconditionResult, ResponseActionsDocumentInput } from '@formspec-org/engine';
+import type { ActionRefFinding, ActionResolution, FormEngineOptions, IFormEngine, IssuerFetcher, IssuerSource, ReadonlyEngineSignal, ResponseAction, ResponseActionEffectDispatchContext, ResponseActionEffectOutcome, ResponseActionIdempotencyKeyContext, ResponseActionInvocationPorts, ResponseActionInvocationContext, ResponseActionInvocationResult, ResponseActionPreconditionResult, ResponseActionsDocumentInput } from '@formspec-org/engine/render';
 import type { EffectRequest, FormResponse, Precondition, ThemeDocument as SchemaThemeDocument, ValidationReport } from '@formspec-org/types';
 import type { ComponentGraphProjectionContext, LayoutHostEvidence, LayoutNode, ThemeDocument as LayoutThemeDocument } from '@formspec-org/layout';
 import { admitFieldHelpUri } from '@formspec-org/layout';
@@ -8,7 +8,7 @@ import type { ComponentMap } from './component-map';
 import type { SemanticControlScope, SemanticResponseBinding } from './semantic-controls';
 import type { WorkspacePage } from '@formspec-org/layout';
 import { type ExplanationState } from './explanation-state';
-import type { SubmitEvaluationSnapshot } from '@formspec-org/engine';
+import type { SubmitEvaluationSnapshot } from '@formspec-org/engine/render';
 export type ResponseActionsDocument = ResponseActionsDocumentInput;
 export type { ActionRefFinding, ActionResolution, ResponseAction, ResponseActionInvocationResult, };
 export interface ResponseActionInvokerInput<TDetail = SubmitResult> {

@@ -6,7 +6,7 @@
  */
 
 import type { ComponentGraphProjectionContext, LayoutHostEvidence } from '@formspec-org/layout';
-import type { ResponseActionsDocumentInput } from '@formspec-org/engine';
+import type { ResponseActionsDocumentInput } from '@formspec-org/engine/render';
 import type { ComponentDocument, FormDefinition, LocaleDocument, ThemeDocument } from '@formspec-org/types';
 
 export type { ComponentGraphProjectionContext, LayoutHostEvidence } from '@formspec-org/layout';

@@ -1,5 +1,5 @@
 /** @filedesc Supply all ResponseReview inputs from one authorized committed draft. */
-import { createFormEngine, initFormspecEngine } from '@formspec-org/engine';
+import { createFormEngine, initFormspecEngine } from '@formspec-org/engine/render';
 import { placementCovers, readWarningAcknowledgementGroups, } from '@formspec-org/layout';
 import { canonicalFiniteJson, captureResponseFieldMetadata, snapshotFiniteJson, surfaceDiagnostic, } from '@formspec-org/surface';
 import { targetDefinitionMatches } from '@formspec-org/types';
