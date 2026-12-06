@@ -1,53 +1,8 @@
 /** @filedesc Renderer delivery contracts for Registry widgets: the one comparison, host selection, and graph check. */
 import { diagnosticSourceForHandle } from './report.js';
 import { handlesByKind, ownProp, record, registryWidgetEntries, resolvedWidgetContributionFromEntries, stringProp, surfaceWidgetSlots, } from './surface-widgets.js';
-function normalizedRenderedConfigNodes(value) {
-    if (!Array.isArray(value))
-        return undefined;
-    const normalized = [];
-    for (const rawNode of value) {
-        const node = record(rawNode);
-        if (typeof node?.pointerPattern !== 'string' || typeof node.kind !== 'string') {
-            return undefined;
-        }
-        normalized.push(`${node.pointerPattern}\u0000${node.kind}`);
-    }
-    return normalized.sort();
-}
-/**
- * Why a delivered contract does not implement a Registry widget entry; empty
- * when it does, or when the entry declares no runtime contract. The runtime
- * resolver (`@formspec-org/surface` `createWidgetRegistry`) and the authoring
- * check {@link validateHostWidgetContracts} both call this, so a refusal reads
- * the same at authoring and at publication.
- */
-export function widgetContractMismatchReasons(entry, contract) {
-    const shape = record(entry.widgetShape);
-    const deliveryContractId = shape?.deliveryContractId;
-    const renderedConfigNodes = shape?.renderedConfigNodes;
-    const declaresRuntimeContract = deliveryContractId !== undefined || renderedConfigNodes !== undefined;
-    if (!declaresRuntimeContract)
-        return [];
-    if (!contract)
-        return ['runtime-contract-missing'];
-    const reasons = [];
-    if (entry.version !== contract.registryEntryVersion) {
-        reasons.push('registry-entry-version-mismatch');
-    }
-    if (typeof deliveryContractId !== 'string'
-        || deliveryContractId !== contract.deliveryContractId) {
-        reasons.push('delivery-contract-id-mismatch');
-    }
-    const declaredNodes = normalizedRenderedConfigNodes(renderedConfigNodes);
-    const deliveredNodes = normalizedRenderedConfigNodes(contract.renderedConfigNodes);
-    if (declaredNodes === undefined
-        || deliveredNodes === undefined
-        || declaredNodes.length !== deliveredNodes.length
-        || declaredNodes.some((node, index) => node !== deliveredNodes[index])) {
-        reasons.push('rendered-config-inventory-mismatch');
-    }
-    return reasons;
-}
+import { widgetContractMismatchReasons, } from './runtime/widget-contract-mismatch.js';
+export { widgetContractMismatchReasons, };
 /**
  * Every widget the host's module variants supply (one variant per supported
  * version option), each with its distinct contracts in first-seen order; a

@@ -1,49 +1,8 @@
 import { exactDefinitionResolution } from './data-sources.js';
 import { diagnosticSourceForHandle } from './report.js';
-import { resolveLocalDefinitionForm } from './form-status-targets.js';
-import { ownProp } from './surface-widgets.js';
-function record(value) {
-    return value !== null && typeof value === 'object' && !Array.isArray(value) ? value : undefined;
-}
-export function resolveDraftStartTarget(routes, source, binding, lookupDefinition) {
-    const start = record(binding);
-    if (typeof start?.label !== 'string' || !start.label.trim() ||
-        typeof start.routeRef !== 'string' || typeof start.slotRef !== 'string')
-        return;
-    const target = resolveLocalDefinitionForm(routes, start.routeRef, start.slotRef);
-    if ('reason' in target && target.reason)
-        return;
-    const { route, slot } = target;
-    const form = record(slot.binding);
-    const definition = typeof form?.definitionRef === 'string' && lookupDefinition(form.definitionRef);
-    const mapping = record(form?.subjectKeys);
-    if (!definition || !definition.subject || !mapping)
-        return;
-    const fields = Object.entries(definition.subject.keys);
-    if (fields.length !== Object.keys(mapping).length || !fields.some(([, field]) => field.minted))
-        return;
-    const sourceParams = new Set(source.params?.map(param => param.name));
-    const targetParams = new Set(route.params?.map(param => param.name));
-    const mintedParams = new Set();
-    const keys = [];
-    for (const [key, field] of fields) {
-        const parameter = ownProp(mapping, key);
-        if (typeof parameter !== 'string' || !targetParams.has(parameter))
-            return;
-        if (field.minted) {
-            if (field.dataType !== 'string' || field.authorizationParent || sourceParams.has(parameter) || mintedParams.has(parameter))
-                return;
-            mintedParams.add(parameter);
-        }
-        else if (!sourceParams.has(parameter))
-            return;
-        keys.push({ key, parameter, dataType: field.dataType, minted: !!field.minted });
-    }
-    const inherited = [...targetParams].filter(param => !mintedParams.has(param));
-    if (!inherited.every(param => sourceParams.has(param)))
-        return;
-    return { route, slotId: slot.id, label: start.label, definition, type: definition.subject.type, keys, inherited };
-}
+import { resolveDraftStartTarget } from './runtime/draft-start-target.js';
+import { record } from './runtime/json-record.js';
+export { resolveDraftStartTarget };
 export function validateDraftStartTargets(context) {
     const diagnostics = [];
     function lookup(ref) {

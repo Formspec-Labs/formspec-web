@@ -1,9 +1,7 @@
 /** @filedesc Shared Response Actions identity and trigger resolution. */
 import type { ResolvedArtifactHandle } from './types.js';
-/**
- * Closed-core intents a Surface transition may use as an action selector.
- */
-export declare const CLOSED_RESPONSE_ACTION_INTENTS: ReadonlySet<string>;
+import { CLOSED_RESPONSE_ACTION_INTENTS } from './runtime/response-action-intents.js';
+export { CLOSED_RESPONSE_ACTION_INTENTS };
 export interface ResponseActionReference {
     id: string;
     intent?: string;

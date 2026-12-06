@@ -1,5 +1,6 @@
 /** @filedesc Cross-artifact semantic lint for the generic StructuredPanel widget. */
 import type { AppGraphContext, AppGraphDiagnostic } from './types.js';
+import { structuredPanelConfirmationAdmission, type AdmittedStructuredPanelConfirmation, type StructuredPanelConfirmationAdmission } from './runtime/structured-panel-confirmation.js';
 export declare const STRUCTURED_PANEL_CONTRACT_CODES: {
     readonly duplicateBlockId: "STRUCTURED-PANEL-BLOCK-ID-DUPLICATE";
     readonly duplicateKeyValueItemId: "STRUCTURED-PANEL-KEY-VALUE-ITEM-ID-DUPLICATE";
@@ -11,29 +12,7 @@ export declare const STRUCTURED_PANEL_CONTRACT_CODES: {
     readonly dataPathImpossible: "STRUCTURED-PANEL-DATA-PATH-IMPOSSIBLE";
     readonly blockTitleSlug: "STRUCTURED-PANEL-BLOCK-TITLE-SLUG";
 };
-/** A confirmation a StructuredPanel renderer can show: every label plus its own Need trace. */
-export interface AdmittedStructuredPanelConfirmation {
-    heading: string;
-    body: string;
-    confirmLabel: string;
-    cancelLabel: string;
-    anchors: string[];
-}
-export type StructuredPanelConfirmationAdmission = {
-    status: 'absent';
-} | {
-    status: 'admitted';
-    confirmation: AdmittedStructuredPanelConfirmation;
-} | {
-    status: 'inadmissible';
-    missing: string[];
-};
-/**
- * The single admission rule for a StructuredPanel action `confirmation`, shared
- * by the renderer and this lint so neither can drift. An inadmissible
- * confirmation withholds its action; it never degrades to one click.
- */
-export declare function structuredPanelConfirmationAdmission(action: unknown): StructuredPanelConfirmationAdmission;
+export { structuredPanelConfirmationAdmission, type AdmittedStructuredPanelConfirmation, type StructuredPanelConfirmationAdmission, };
 /**
  * Validate authored StructuredPanel configuration against the exact Surface
  * bindings and loaded Data Source and Response Actions documents.

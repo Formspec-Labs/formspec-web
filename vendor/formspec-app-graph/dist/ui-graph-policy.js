@@ -1,5 +1,6 @@
 /** @filedesc Built-in UI Graph Policy validation for loaded app-graph evidence. */
 import { appGraphSourceFromModuleSource, diagnosticSourceForHandle, } from './report.js';
+import { ROUTE_CLASS_THEME_AUTHORITY } from './runtime/route-class-theme-authority.js';
 import { embedRouteRefFromSlot, walkEmbeddedRoutes } from './surface-widgets.js';
 import { satisfies, valid, validRange } from 'semver';
 const HOST_LANDMARK_ROLES = new Set(['main', 'navigation', 'complementary']);
@@ -416,15 +417,7 @@ function validateThemeWidgetRefs(evidence, assignments, moduleResolution, tokenE
  *
  * `surface-spec.md` §3 Route Class; `ui-graph-policy-spec.md` §5.7.
  */
-export const ROUTE_CLASS_THEME_AUTHORITY = {
-    intake: 'admits',
-    proof: 'refuses',
-    ceremony: 'refuses',
-    verification: 'refuses',
-    attestation: 'refuses',
-    authentication: 'refuses',
-    operation: 'refuses',
-};
+export { ROUTE_CLASS_THEME_AUTHORITY };
 /**
  * The `refuses` half of {@link ROUTE_CLASS_THEME_AUTHORITY}, derived rather than
  * restated. An unclassified route has stated nothing, so no rule keyed on a

@@ -1,5 +1,6 @@
 /** @filedesc Built-in UI Graph Policy validation for loaded app-graph evidence. */
 import { type AppGraphContext, type AppGraphDiagnostic } from './types.js';
+import { ROUTE_CLASS_THEME_AUTHORITY } from './runtime/route-class-theme-authority.js';
 import type { SurfaceDocument } from '@formspec-org/types';
 /**
  * The Surface route-class vocabulary, taken from the schema-generated type
@@ -30,15 +31,7 @@ export declare const PLATFORM_TOKEN_CATEGORY_PREFIXES: Set<string>;
  *
  * `surface-spec.md` §3 Route Class; `ui-graph-policy-spec.md` §5.7.
  */
-export declare const ROUTE_CLASS_THEME_AUTHORITY: {
-    readonly intake: "admits";
-    readonly proof: "refuses";
-    readonly ceremony: "refuses";
-    readonly verification: "refuses";
-    readonly attestation: "refuses";
-    readonly authentication: "refuses";
-    readonly operation: "refuses";
-};
+export { ROUTE_CLASS_THEME_AUTHORITY };
 /**
  * The `refuses` half of {@link ROUTE_CLASS_THEME_AUTHORITY}, derived rather than
  * restated. An unclassified route has stated nothing, so no rule keyed on a
@@ -46,4 +39,3 @@ export declare const ROUTE_CLASS_THEME_AUTHORITY: {
  */
 export declare const TENANT_THEMING_REFUSING_ROUTE_CLASSES: ReadonlySet<RouteClass>;
 export declare function validateUiGraphPolicy(context: AppGraphContext): AppGraphDiagnostic[];
-export {};

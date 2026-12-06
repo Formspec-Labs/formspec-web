@@ -1,6 +1,6 @@
 /** @filedesc Cross-artifact semantic lint for the generic StructuredPanel widget. */
 import { diagnosticSourceForHandle } from './report.js';
-import { NEED_ANCHOR } from './needs-coverage.js';
+import { structuredPanelConfirmationAdmission, } from './runtime/structured-panel-confirmation.js';
 import { escapeJsonPointerToken, handlesByKind, ownProp, record, recordArray, registryWidgetEntries, resolvedWidgetContributionFromEntries, stringProp, surfaceWidgetSlots, widgetShape, } from './surface-widgets.js';
 const STRUCTURED_PANEL_DELIVERY_CONTRACT_ID = '@formspec-org/surface-react/StructuredPanel@0.1';
 const SAFE_PATH_PART = /^[a-zA-Z0-9_-]+$/;
@@ -17,7 +17,6 @@ export const STRUCTURED_PANEL_CONTRACT_CODES = {
     dataPathImpossible: 'STRUCTURED-PANEL-DATA-PATH-IMPOSSIBLE',
     blockTitleSlug: 'STRUCTURED-PANEL-BLOCK-TITLE-SLUG',
 };
-const CONFIRMATION_LABELS = ['heading', 'body', 'confirmLabel', 'cancelLabel'];
 function panelPointer(widget, suffix = '') {
     return `/routes/${widget.routeIndex}/slots/${widget.slotIndex}/binding/config${suffix}`;
 }
@@ -176,40 +175,7 @@ function actionDiagnostics(context, widget, config) {
     });
     return diagnostics;
 }
-/**
- * The single admission rule for a StructuredPanel action `confirmation`, shared
- * by the renderer and this lint so neither can drift. An inadmissible
- * confirmation withholds its action; it never degrades to one click.
- */
-export function structuredPanelConfirmationAdmission(action) {
-    const declared = ownProp(record(action), 'confirmation');
-    if (declared === undefined)
-        return { status: 'absent' };
-    const config = record(declared);
-    const label = (name) => {
-        const value = stringProp(config, name);
-        return value !== undefined && value.length > 0 ? value : undefined;
-    };
-    const rawAnchors = ownProp(record(ownProp(config, 'x-generation')), 'anchors');
-    const anchors = Array.isArray(rawAnchors)
-        ? rawAnchors.filter((anchor) => typeof anchor === 'string' && NEED_ANCHOR.test(anchor))
-        : [];
-    const missing = CONFIRMATION_LABELS.filter((name) => label(name) === undefined);
-    if (anchors.length === 0)
-        missing.push('x-generation.anchors');
-    if (missing.length > 0)
-        return { status: 'inadmissible', missing };
-    return {
-        status: 'admitted',
-        confirmation: {
-            heading: label('heading'),
-            body: label('body'),
-            confirmLabel: label('confirmLabel'),
-            cancelLabel: label('cancelLabel'),
-            anchors,
-        },
-    };
-}
+export { structuredPanelConfirmationAdmission, };
 function confirmationDiagnostics(widget, config) {
     const confirmable = [
         ...recordArray(ownProp(config, 'actions')).map((action, actionIndex) => ({

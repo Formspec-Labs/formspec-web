@@ -1,15 +1,7 @@
 /** @filedesc Shared Response Actions identity and trigger resolution. */
 import { handlesByKind, ownProp, record, recordArray, stringProp, } from './surface-widgets.js';
-/**
- * Closed-core intents a Surface transition may use as an action selector.
- */
-export const CLOSED_RESPONSE_ACTION_INTENTS = new Set([
-    'save-draft',
-    'autosave',
-    'review',
-    'submit',
-    'request-evidence',
-]);
+import { CLOSED_RESPONSE_ACTION_INTENTS } from './runtime/response-action-intents.js';
+export { CLOSED_RESPONSE_ACTION_INTENTS };
 export function responseActionReferences(handles) {
     const actionIds = new Set();
     const closedIntentActionIds = new Map();
